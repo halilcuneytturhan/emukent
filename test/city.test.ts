@@ -3,7 +3,7 @@ import { City } from '../src/sim/city'
 import { CARDS } from '../src/sim/cards'
 import { DEF } from '../src/sim/defs'
 import { FOREST, MAPS, rng, SEA } from '../src/sim/maps'
-import { play } from './bot'
+import { play } from './bot-core'
 
 const make = (id = 'koy') => new City(id, rng(7))
 const spot = (c: City, id: string) => { for (let i = 0; i < c.occ.length; i++) if (!c.check(id, i % c.n, (i / c.n) | 0)) return [i % c.n, (i / c.n) | 0] as const; throw new Error('yer yok ' + id) }

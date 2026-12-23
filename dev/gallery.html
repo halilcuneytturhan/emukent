@@ -1,0 +1,14 @@
+<!doctype html><meta charset=utf8><style>body{margin:0;background:#9fd3dc}</style><script type=module>
+import * as THREE from 'three'
+import { toy, U } from '/src/gfx/geo.ts'
+import { model, juror } from '/src/gfx/models.ts'
+import { DEF } from '/src/sim/defs.ts'
+const q=new URLSearchParams(location.search), keys=q.get('k').split(','), night=+(q.get('n')||0)
+const r=new THREE.WebGLRenderer({antialias:true}); r.setSize(innerWidth,innerHeight); document.body.append(r.domElement); r.shadowMap.enabled=true; r.toneMapping=THREE.NeutralToneMapping
+const s=new THREE.Scene(); s.background=new THREE.Color(night?0x1c3448:0xa9d9df); U.uNight.value=night
+s.add(new THREE.HemisphereLight(0xdff2ff,0xb59a78,night?.7:1.7)); const d=new THREE.DirectionalLight(0xfff0d0,night?.3:2.6); d.position.set(6,9,7); d.castShadow=true; d.shadow.mapSize.set(2048,2048); Object.assign(d.shadow.camera,{left:-9,right:9,top:9,bottom:-9}); d.shadow.normalBias=.02; s.add(d)
+const cols=+(q.get('c')||4), sp=+(q.get('s')||2.2); let tris=[]
+keys.forEach((k,i)=>{const g=k.startsWith('j:')?juror(k.slice(2)):model(k); tris.push(k+':'+g.attributes.position.count/3); const m=new THREE.Mesh(g,toy()); m.castShadow=m.receiveShadow=true; m.position.set((i%cols-(cols-1)/2)*sp,0,Math.floor(i/cols)*sp-(Math.ceil(keys.length/cols)-1)*sp/2); s.add(m)})
+const f=new THREE.Mesh(new THREE.PlaneGeometry(50,50).rotateX(-Math.PI/2),new THREE.MeshLambertMaterial({color:0x8cc46a})); f.receiveShadow=true; f.position.y=-.001; s.add(f)
+const z=+(q.get('z')||12),c=new THREE.PerspectiveCamera(28,innerWidth/innerHeight,.1,100); c.position.set(z*.35,z*.72,z*.75); c.lookAt(0,.3,0); r.render(s,c); console.log(tris.join(' ')); document.title='ok'
+</script>

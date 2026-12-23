@@ -14,10 +14,10 @@ Vite + TypeScript + Three.js (0.188) + Capacitor 9 (iOS, SPM). Arayüz HTML/CSS,
 ## Durum
 - [x] Marka: `brand/logo.py` → `public/brand/layer_emu.png`, `layer_arc.png`, `logo.png`, `brand/ikon_1024.png`, `brand/splash_2732.png`
 - [x] `src/sim/defs.ts` yapılar, yollar, kategoriler, unvanlar
-- [x] `src/sim/maps.ts` 6 bölüm + serbest mod, hedefler, arazi üretimi (henüz görsel olarak denenmedi)
+- [x] `src/sim/maps.ts` 6 bölüm + serbest mod, hedefler, arazi üretimi
 - [x] `src/i18n.ts` TR/EN
 - [x] `src/sim/city.ts` simülasyon, `cards.ts` 26 meclis kartı, `jury.ts`; testler: `test/bot.ts` her bölümü baştan sona oynar (denge için)
-- [ ] `src/gfx/*` sahne, modeller, su, ajanlar
+- [x] `src/gfx/*` sahne (`stage.ts`), 50+ model (`models.ts`), arazi/deniz (`world.ts`), yollar, ajanlar, efektler. Denemek için `dev/gallery.html` ve `dev/scene.html`
 - [ ] `src/ui/*`, `index.html`, `src/main.ts`, ses, kayıt, öğretici
 - [ ] `capacitor.config.ts`, `ios/`, ikon seti, TestFlight akışı, gizlilik sayfası, mağaza metinleri
 - [ ] Baştan sona oynayarak test, ekran görüntüleri
