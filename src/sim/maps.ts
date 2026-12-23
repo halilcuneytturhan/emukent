@@ -23,7 +23,7 @@ const blob = (x: number, y: number, cx: number, cy: number, rx: number, ry: numb
 
 export const MAPS: MapDef[] = [
   {
-    id: 'koy', name: ['Martı Koyu', 'Seagull Bay'], theme: 'yaz', n: 22, seed: 11, money: 1500, head: 0, need: 0, tutorial: true, hall: [10, 10],
+    id: 'koy', name: ['Martı Koyu', 'Seagull Bay'], theme: 'yaz', n: 22, seed: 11, money: 1200, head: 0, need: 0, tutorial: true, hall: [10, 10],
     story: ['Küçük bir koy, büyük bir hayal. İlk kentini burada kuruyorsun.', 'A small bay and a big dream. Your first city starts here.'],
     land: (x, y, n) => Math.max(blob(x, y, 11, 10, 10.5, 9.5) + (n(x, y, 5) - .5) * .5, -1) - Math.max(0, blob(x, y, 13, 20, 5.5, 6)) * 1.6,
     goals: [{ k: 'pop', n: 30 }, { k: 'build', id: 'park', n: 2 }, { k: 'pop', n: 90 }, { k: 'build', id: 'okul', n: 1 }, { k: 'happy', n: 65 }, { k: 'pop', n: 160 }],
@@ -44,7 +44,7 @@ export const MAPS: MapDef[] = [
     id: 'liman', name: ['Eski Liman', 'Old Harbour'], theme: 'bozkir', n: 26, seed: 53, money: 2600, head: 200, need: 5, hall: [12, 12],
     story: ['Bacalar tütüyor, halk mutsuz. Eski sanayi limanını yeniden yaşanır kıl.', 'Chimneys smoke and people are unhappy. Make the old industrial harbour liveable again.'],
     land: (x, y, n) => { let v = Math.min(1, (20.5 - y) * .22 + (n(x, y, 5) - .5) * .9); if (x < 1 || x > 24 || y < 1) v = Math.min(v, -.2); if (y > 14 && x > 8 && x < 11) v = -.4; if (y < 5 && x > 15 && n(x, y, 4) > .4 && v > 0) v = 2; return v },
-    pre: [{ id: 'termik', x: 14, y: 9 }, { id: 'fabrika', x: 10, y: 9 }, { id: 'fabrika', x: 16, y: 11 }, { id: 'ev', x: 11, y: 14 }, { id: 'ev', x: 14, y: 14 }, { id: 'ev', x: 15, y: 14 }, { id: 'sukulesi', x: 18, y: 14 }],
+    pre: [{ id: 'termik', x: 14, y: 9 }, { id: 'fabrika', x: 10, y: 9 }, { id: 'fabrika', x: 16, y: 11 }, { id: 'ev', x: 11, y: 14 }, { id: 'ev', x: 14, y: 14 }, { id: 'ev', x: 15, y: 14 }, { id: 'ev', x: 16, y: 14 }, { id: 'ev', x: 10, y: 11 }, { id: 'ev', x: 9, y: 11 }, { id: 'sukulesi', x: 18, y: 14 }],
     goals: [{ k: 'build', id: 'geridonusum', n: 2 }, { k: 'pop', n: 300 }, { k: 'clean', n: 80 }, { k: 'flow', n: 75 }, { k: 'towers', n: 4 }, { k: 'pop', n: 600 }],
   },
   {
