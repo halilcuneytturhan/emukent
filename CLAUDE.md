@@ -18,7 +18,7 @@ Vite + TypeScript + Three.js (0.188) + Capacitor 9 (iOS, SPM). Arayüz HTML/CSS,
 - [x] `src/i18n.ts` TR/EN
 - [x] `src/sim/city.ts` simülasyon, `cards.ts` 26 meclis kartı, `jury.ts`; testler: `test/bot.ts` her bölümü baştan sona oynar (denge için)
 - [x] `src/gfx/*` sahne (`stage.ts`), 50+ model (`models.ts`), arazi/deniz (`world.ts`), yollar, ajanlar, efektler. Denemek için `dev/gallery.html` ve `dev/scene.html`
-- [ ] `src/ui/*`, `index.html`, `src/main.ts`, ses, kayıt, öğretici
+- [x] `src/ui/*`, `index.html`, `src/main.ts`, `src/game.ts` (döngü), `src/audio.ts` (kodla müzik/efekt), `src/store.ts` (kayıt), `src/badges.ts` (18 rozet), öğretici. Menü arkasındaki kent `src/demo.json`
 - [ ] `capacitor.config.ts`, `ios/`, ikon seti, TestFlight akışı, gizlilik sayfası, mağaza metinleri
 - [ ] Baştan sona oynayarak test, ekran görüntüleri
 

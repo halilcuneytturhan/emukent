@@ -53,6 +53,7 @@ export class Stage {
   }
   resize() { const w = this.canvas.clientWidth || innerWidth, h = this.canvas.clientHeight || innerHeight, pr = Math.min(devicePixelRatio, [1.25, 1.75, 2][this.quality]); this.r.setPixelRatio(pr); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.fov = w > h ? 34 : 38; this.cam.updateProjectionMatrix(); uPx.value = h * pr / (2 * Math.tan(this.cam.fov * Math.PI / 360)) }
 
+  setQuality(q: Quality) { this.quality = q; this.r.shadowMap.enabled = this.sun.castShadow = q > 0; this.sun.shadow.mapSize.setScalar(q === 2 ? 2048 : 1024); this.sun.shadow.map?.dispose(); this.sun.shadow.map = null; this.frame = 0; this.scene.traverse(o => { const m = (o as THREE.Mesh).material as THREE.Material | undefined; if (m && !Array.isArray(m)) m.needsUpdate = true }); this.resize() }
   setCity(city: City) {
     if (this.city) { this.world.dispose(); this.agents.dispose(); this.roads.dispose(); this.cityGroup.clear() }
     this.city = city; this.world = new World(city); this.roads = new Roads(); this.agents = new Agents(city, this.world, [.55, .85, 1][this.quality])

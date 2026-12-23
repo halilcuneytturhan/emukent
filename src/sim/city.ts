@@ -11,7 +11,7 @@ export type Why = 'power' | 'water' | 'work' | 'shop' | 'green' | 'school' | 'he
 export const WHY: Record<Why, T2> = {
   power: ['Elektrik', 'Power'], water: ['Su', 'Water'], work: ['İş olanağı', 'Jobs'], shop: ['Alışveriş', 'Shopping'], green: ['Yeşil alan', 'Green space'],
   school: ['Okul', 'School'], health: ['Sağlık', 'Health care'], culture: ['Kültür', 'Culture'], transit: ['Toplu taşıma', 'Public transport'], sea: ['Deniz manzarası', 'Sea view'],
-  dirt: ['Hava kirliliği', 'Pollution'], jam: ['Trafik', 'Traffic'], tax: ['Vergi', 'Tax'], crowd: ['Büyükşehir beklentisi', 'Big-city expectations'], mood: ['Kentin havası', 'City mood'],
+  dirt: ['Hava kirliliği', 'Pollution'], jam: ['Trafik', 'Traffic'], tax: ['Vergi', 'Tax'], crowd: ['Artan beklenti', 'Rising expectations'], mood: ['Kentin havası', 'City mood'],
 }
 export interface Stats {
   pop: number; cap: number; happy: number; jobs: number; workers: number

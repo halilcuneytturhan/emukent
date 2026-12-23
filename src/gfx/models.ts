@@ -142,13 +142,14 @@ export function model(key: string) {
 export function juror(who: string) {
   const g = new Geo()
   g.at(0, 0, 0, 0, () => {
-    const body = who === 'beton' ? 0x5b6d78 : who === 'yesim' ? LEAF : 0xf7f3ea, neck = who === 'beton' ? 0x8f7b68 : who === 'yesim' ? 0x9b7f62 : 0x77665a
+    const body = who === 'halk' ? 0x9a7f66 : who === 'beton' ? 0x5b6d78 : who === 'yesim' ? LEAF : 0xf7f3ea, neck = who === 'beton' ? 0x8f7b68 : who === 'yesim' ? 0x9b7f62 : 0x77665a
     g.sp(0, .36, 0, .36, body, { sy: .95, seg: 22, ao: 0 }); g.cy(0, .55, .05, .115, .5, neck, { seg: 16, r2: .1, ao: 0 }); g.sp(0, 1.14, .07, .21, neck, { seg: 22, ao: 0 })
     for (let i = 0; i < 5; i++) g.at(0, 1.3, .02, 0, () => g.cone(-.08 + i * .04, 0, 0, .022, .14, 0x4d4038, { seg: 5, rz: (2 - i) * .3, ao: 0 }))
     g.cone(0, .97, .3, .075, .2, 0xf0a04c, { seg: 12, rx: Math.PI / 2, ao: 0 })
     for (const s of [-1, 1]) { g.sp(s * .095, 1.2, .23, .062, 0xffffff, { seg: 14, ao: 0 }); g.sp(s * .09, 1.2, .278, .032, 0x1c2a30, { seg: 10, ao: 0 }); g.sp(s * .08, 1.215, .305, .01, 0xffffff, { seg: 6, ao: 0 }); g.b(s * .1, 1.285, .24, .09, .018, .02, 0x4d4038, { rz: s * (who === 'beton' ? .3 : -.15), ao: 0 }) }
     if (who === 'beton') { g.sp(0, 1.3, .05, .22, GOLD, { sy: .62, seg: 20, ao: 0 }); g.cy(0, 1.27, .07, .27, .022, GOLD, { seg: 24, ao: 0 }); g.b(0, 1.32, .05, .05, .13, .4, 0xffd98a, { ao: 0 }); for (const s of [-1, 1]) g.tor(s * .1, 1.2, .29, .072, .01, 0x2c363b, { seg: 18, ao: 0 }); g.b(0, 1.2, .3, .05, .012, .012, 0x2c363b, { ao: 0 }); g.b(0, .5, .33, .07, .2, .03, CORAL, { rx: -.35, ao: 0 }); g.b(-.05, .63, .27, .09, .05, .05, CORAL, { rz: .3, ao: 0 }); g.b(.05, .63, .27, .09, .05, .05, CORAL, { rz: -.3, ao: 0 }) }
     if (who === 'yesim') { for (let i = 0; i < 11; i++) { const a = i / 11 * Math.PI * 2; g.sp(Math.sin(a) * .19, 1.32, .05 + Math.cos(a) * .19, .05, i % 3 ? LEAF2 : PINK, { sy: .7, seg: 8, ao: 0 }) } g.cy(0, .74, .06, .13, .07, 0xf6cf5a, { seg: 14, ao: 0 }); g.b(.08, .58, .25, .07, .22, .03, 0xf6cf5a, { rx: -.3, ao: 0 }); for (const s of [-1, 1]) g.sp(s * .2, 1.08, .1, .025, GOLD, { seg: 8, ao: 0 }) }
+    if (who === 'halk') { g.cy(0, .74, .06, .135, .07, CORAL, { seg: 14, ao: 0 }); g.b(-.08, .58, .26, .08, .24, .03, CORAL, { rx: -.3, ao: 0 }) }
     if (who === 'nuket') { g.cy(0, 1.3, .04, .19, .07, NAVY, { seg: 20, ao: 0 }); g.cy(0, 1.36, .03, .2, .09, 0xffffff, { seg: 20, r2: .25, ao: 0 }); g.cy(0, 1.29, .19, .15, .02, 0x1f3f56, { seg: 16, rx: .2, ao: 0 }); g.sp(0, 1.35, .235, .035, GOLD, { seg: 8, ao: 0 }); for (let i = 0; i < 4; i++) g.tor(0, .24 + i * .12, 0, .345 - Math.abs(i - 1) * .025, .022, NAVY, { rx: Math.PI / 2, seg: 24, ao: 0 }); g.cy(0, .72, .05, .135, .06, CORAL, { seg: 14, ao: 0 }); g.cone(0, .56, .3, .07, .16, CORAL, { seg: 4, rx: -.3, ao: 0 }) }
   })
   return g.build()
