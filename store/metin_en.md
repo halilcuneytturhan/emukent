@@ -2,7 +2,7 @@
 
 **Name (max 30):** Emu Kent
 **Subtitle (max 30):** Build your city by the sea
-**Promotional text (max 170):** Draw the road, place the homes, mind the parks. Then call a jury of three emus and wait for your score. Offline, ad-free and playable with one hand.
+**Promotional text (max 170):** Draw the road, place the homes, mind the parks. Then call a jury of three emus and wait for your score. Play with one hand, even offline.
 **Keywords (max 100):** builder,town,simulation,strategy,offline,mayor,bridge,island,traffic,cozy,tycoon,village,planner
 
 ## Description
@@ -27,9 +27,10 @@ WHAT IS INSIDE
 • Day and night, rain, snow, glowing windows and a sweeping lighthouse
 • Traffic, pollution and service maps
 • 18 badges and a photo mode without the interface
+• An adviser that suggests what to build next
 • English and Turkish
 
-No internet needed. No account, no ads, no in-app purchases, no data collected.
+No account needed and playable offline. The game is free, with ads and optional purchases. The Mayor Pack removes the ads between chapters.
 
 ## What's New (1.0)
 

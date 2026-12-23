@@ -10,6 +10,7 @@ on:
       - 'package-lock.json'
       - 'capacitor.config.ts'
       - 'src/**'
+      - 'plugins/**'
       - 'index.html'
       - '.github/workflows/ios-denetim.yml'
 
@@ -43,6 +44,12 @@ jobs:
           node-version: 24
           cache: npm
 
+      - name: Simülatörü arka planda başlat
+        run: |
+          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for k in sorted(d) if 'iOS' in k for x in d[k] if 'Pro Max' in x['name']][-1])")
+          echo "SIM=$ID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$ID"
+
       - name: Paketler
         run: npm ci
 
@@ -53,6 +60,11 @@ jobs:
         run: |
           npm run build
           npx cap sync ios
+        env:
+          # Google'ın herkese açık test reklam birimleri
+          EMU_GUNLUK: '1'
+          VITE_ADMOB_REWARDED: ca-app-pub-3940256099942544/1712485313
+          VITE_ADMOB_INTERSTITIAL: ca-app-pub-3940256099942544/4411468910
 
       - name: Simülatör için derle
         run: |
@@ -64,22 +76,9 @@ jobs:
           ls "$APP" "$APP/public"
           test -f "$APP/PrivacyInfo.xcprivacy" && test -f "$APP/public/index.html"
 
-      - name: Simülatörde aç ve görüntü al
-        run: |
-          APP="$RUNNER_TEMP/dd/Build/Products/Release-iphonesimulator/App.app"
-          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for k in sorted(d) if 'iOS' in k for x in d[k] if 'Pro Max' in x['name']][-1])")
-          xcrun simctl bootstatus "$ID" -b
-          xcrun simctl install "$ID" "$APP"
-          mkdir -p "$RUNNER_TEMP/gorsel"
-          xcrun simctl launch "$ID" com.emukent.app
-          for s in 02 06 15 40; do
-            sleep $(( 10#$s == 2 ? 2 : 10#$s == 6 ? 4 : 10#$s == 15 ? 9 : 25 ))
-            xcrun simctl io "$ID" screenshot "$RUNNER_TEMP/gorsel/acilis_$s.png"
-          done
-          xcrun simctl spawn "$ID" launchctl list | grep com.emukent.app
-
-      # Son görüntüdeki yazılar okunur: WebGL ya da betik açılmasaydı menü düğmesi çizilmezdi.
-      - name: Ana menü açıldı mı?
+      # Yazılar görüntüden okunur: WebGL ya da betik açılmasaydı menü düğmesi çizilmezdi.
+      - name: Simülatörde aç, ana menüyü bekle
+        timeout-minutes: 20
         run: |
           cat > "$RUNNER_TEMP/oku.swift" <<'SWIFT'
           import AppKit
@@ -92,9 +91,26 @@ jobs:
             print((path as NSString).lastPathComponent + ": " + t)
           }
           SWIFT
-          swift "$RUNNER_TEMP/oku.swift" "$RUNNER_TEMP"/gorsel/*.png | tee "$RUNNER_TEMP/yazilar.txt"
-          while IFS= read -r l; do echo "::notice::$l"; done < "$RUNNER_TEMP/yazilar.txt"
-          tail -1 "$RUNNER_TEMP/yazilar.txt" | grep -Eiq 'Oyna|Play' || { echo "::error::Ana menü görünmedi"; exit 1; }
+          swiftc -O "$RUNNER_TEMP/oku.swift" -o "$RUNNER_TEMP/oku"
+          APP="$RUNNER_TEMP/dd/Build/Products/Release-iphonesimulator/App.app"
+          G="$RUNNER_TEMP/gorsel"; mkdir -p "$G"
+          xcrun simctl bootstatus "$SIM" -b | tail -1
+          xcrun simctl install "$SIM" "$APP"
+          xcrun simctl launch --console-pty "$SIM" com.emukent.app > "$G/gunluk.txt" 2>&1 &
+          ok=0; start=$SECONDS
+          for n in $(seq -w 1 40); do
+            sleep 5
+            xcrun simctl io "$SIM" screenshot "$G/acilis_$n.png" > /dev/null 2>&1 || continue
+            yazi=$("$RUNNER_TEMP/oku" "$G/acilis_$n.png" 2>/dev/null || true)
+            echo "$((SECONDS - start)) sn  $yazi"
+            if echo "$yazi" | grep -Eiq 'Oyna|Play'; then ok=1; break; fi
+            [ $((SECONDS - start)) -gt 420 ] && break
+          done
+          echo "::notice::$((SECONDS - start)) sn: $yazi"
+          tr -d '\r' < "$G/gunluk.txt" | cut -c1-600 | tail -80
+          tr -d '\r' < "$G/gunluk.txt" | grep -Ei 'emukent:|error|hata|refused|⚡️  \[' | cut -c1-300 | head -8 | while IFS= read -r l; do echo "::notice::$l"; done || true
+          [ $ok = 1 ] || { echo "::error::Ana menü görünmedi"; exit 1; }
+          xcrun simctl spawn "$SIM" launchctl list | grep com.emukent.app
 
       - name: Görüntüleri sakla
         if: always()

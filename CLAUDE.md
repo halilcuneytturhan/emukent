@@ -8,8 +8,8 @@
 - Yarım ya da "yakında" özellik bırakma. App Store'a gönderim, ücretli işlem ve gizli anahtarlar kullanıcıda.
 
 ## Teknoloji
-Vite + TypeScript + Three.js (0.188) + Capacitor 9 (iOS, SPM). Arayüz HTML/CSS, sahne WebGL. Ağ yok, hesap yok, reklam yok:
-"Veri toplanmaz". Kayıt `@capacitor/preferences` ile. Dikey ekran, tek elle oynanır.
+Vite + TypeScript + Three.js (0.188) + Capacitor 9 (iOS, SPM). Arayüz HTML/CSS, sahne WebGL. Hesap ve sunucu yok.
+Gelir: AdMob (ödüllü + bölüm arası, kişiselleştirilmemiş, ATT yok) ve StoreKit 2 satın alma; kod `src/gelir.ts` + `plugins/gelir`. Kayıt `@capacitor/preferences` ile. Dikey ekran, tek elle oynanır.
 
 ## Durum
 - [x] Marka: `brand/logo.py` → `public/brand/layer_emu.png`, `layer_arc.png`, `logo.png`, `brand/ikon_1024.png`, `brand/splash_2732.png`
@@ -20,8 +20,8 @@ Vite + TypeScript + Three.js (0.188) + Capacitor 9 (iOS, SPM). Arayüz HTML/CSS,
 - [x] `src/gfx/*` sahne (`stage.ts`), 50+ model (`models.ts`), arazi/deniz (`world.ts`), yollar, ajanlar, efektler. Denemek için `dev/gallery.html` ve `dev/scene.html`
 - [x] `src/ui/*`, `index.html`, `src/main.ts`, `src/game.ts` (döngü), `src/audio.ts` (kodla müzik/efekt), `src/store.ts` (kayıt), `src/badges.ts` (18 rozet), öğretici. Menü arkasındaki kent `src/demo.json`
 - [x] `capacitor.config.ts`, `ios/` (SPM, yalnız iPhone, dikey), ikon ve açılış, `ios-testflight.yml`, anahtarsız `ios-denetim.yml` (simülatör), `docs/privacy.html`, mağaza metin ve görselleri `store/`. Capacitor CLI Node 24 ister
-- [x] Baştan sona test: bot 6 bölümü bitirir; öğretici, köprü, yıkım, yangın, meclis, jüri, bölüm açılışı ve kayıt tarayıcıda gerçek girdiyle denendi
-- [ ] Kullanıcıda: secret'lar, TestFlight, gerçek cihazda deneme, App Store gönderimi (`store/YAYIN.md`)
+- [x] Baştan sona test: bot 6 bölümü bitirir; öğretici, mağaza, köprü, yıkım, yangın, meclis, jüri, bölüm açılışı ve kayıt tarayıcıda gerçek girdiyle denendi
+- [ ] Kullanıcıda: secret'lar, AdMob ve satın alma kayıtları, TestFlight, gerçek cihazda deneme, App Store gönderimi (`store/YAYIN.md`)
 
 ## Tasarım
 
@@ -37,7 +37,8 @@ Vite + TypeScript + Three.js (0.188) + Capacitor 9 (iOS, SPM). Arayüz HTML/CSS,
 - Gelir: vergi (3 kademe) + dolu işler + turizm − bakım. Turizm kentin memnuniyetiyle çarpılır.
 - Yangın: itfaiye varsa kendiliğinden söner, yoksa oyuncu dokunarak söndürür.
 - Meclis kartları: ~90 saniyede bir iki seçenekli karar (en az 20 kart, TR/EN, esprili).
-- Çevrimdışı gelir: en çok 2 saat, %25.
+- Çevrimdışı gelir: en çok 2 saat, %5 (reklamla ya da Başkan Paketi'yle iki katı).
+- `advice.ts` danışman: en acil ihtiyacı ve önerileri verir; "Önerilen" sekmesi ve sol üstteki satır bunu kullanır.
 
 ### Jüri (oyunun imzası)
 Bölüm hedefleri bitince "Jüriyi çağır": üç emu 10 üzerinden puan verir, en zayıf noktaya göre yorum yapar.
@@ -53,7 +54,13 @@ Ortalama ≥5 / 7 / 8,5 → 1 / 2 / 3 yıldız. Yıldızlar sonraki bölümü a�
 - İnşaat zıplama animasyonu ve toz; hedef bitince havai fişek.
 - Kamera: sürükle, iki parmakla yakınlaş ve döndür. Piksel oranı en çok 2; hedef 60 fps.
 
+### Gelir
+- Mağaza: Başkan Paketi (kalıcı, bölüm arası reklamı kaldırır), üç altın paketi. Ödüllü reklam: destek altını (3 dk arayla, günde 12) ve çevrimdışı geliri katlama.
+- Bölüm arası reklam: jüriden ya da kentten menüye dönerken, ilk yıldızdan sonra, en sık 4 dakikada bir. Oyunun ortasında reklam çıkmaz.
+- Kentin tamamı satın almadan bitirilebilir; denge testi bunu ölçer.
+
 ### Arayüz
+- **Sade tut** (kullanıcı isteği): altta yalnız Yol · Kur · Mağaza; üstte altın, nüfus+memnuniyet, menü; solda tek hedef ve tek öneri. Yeni düğme eklemeden önce var olan bir yere sığdır.
 - Splash EmuAstro sırasıyla: EMU harfleri → altın yay soldan sağa → "— KENT —" → ince yükleme çubuğu.
   Zemin `#073C4D` (native splash ile aynı). Zodyak çarkı yerine ince altın çizgili, yavaş dönen bir kent silueti halkası.
 - Renkler: petrol `#073C4D`, altın `#F0A92C`, krem `#FFF4DC`, mercan `#F2715B`, yaprak `#5DB56B`. Yazı: Baloo 2 + Figtree. Emoji ikon kullanma, SVG çiz.

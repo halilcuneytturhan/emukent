@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<!-- Emu Kent veri toplamaz, ağ kullanmaz. UserDefaults yalnız oyun kaydı içindir (@capacitor/preferences). -->
+<!-- UserDefaults yalnız oyun kaydı içindir (@capacitor/preferences). Oyun kendisi veri toplamaz;
+     reklam SDK'sının topladıkları Google'ın kendi bildirimindedir (GoogleMobileAds.framework). -->
 <plist version="1.0">
 <dict>
 	<key>NSPrivacyTracking</key>

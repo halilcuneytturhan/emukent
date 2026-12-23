@@ -59,7 +59,7 @@ describe('kent', () => {
     const c = make('vadi'); play(c, 200); const d = City.load(JSON.parse(JSON.stringify(c.save())), rng(1))
     expect(d.list.length).toBe(c.list.length); expect(d.s.pop).toBeCloseTo(c.s.pop, -1); expect([...d.road]).toEqual([...c.road]); expect(d.money).toBeCloseTo(c.money, 0); expect(d.s.green).toBeCloseTo(c.s.green, 1)
   })
-  it('çevrimdışı gelir 2 saatle sınırlı', () => { const c = make(); c.s.net = 4; expect(c.offline(1e6)).toBe(7200); expect(c.offline(10)).toBe(0) })
+  it('çevrimdışı gelir 2 saatle sınırlı', () => { const c = make(); c.s.net = 4; expect(c.offline(1e6)).toBe(1440); expect(c.offline(10)).toBe(0) })
   it('iflas eden kente destek gelir', () => { const c = make(); c.money = 0; run(c, 30); expect(c.aid).toBeGreaterThan(0) })
 })
 describe('içerik', () => {

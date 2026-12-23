@@ -370,7 +370,7 @@ export class City {
     return c
   }
   /** Çevrimdışı gelir: en çok 2 saat, %25 */
-  offline(seconds: number) { const n = Math.floor(Math.max(0, this.s.net) * .25 * clamp(seconds, 0, 7200)); if (seconds < 60 || n < 10) return 0; this.money += n; return n }
+  offline(seconds: number) { const n = Math.floor(Math.max(0, this.s.net) * .05 * clamp(seconds, 0, 7200)); if (seconds < 60 || n < 10) return 0; this.money += n; return n }
 }
 export { SEA, SAND, GRASS, FOREST, ROCK }
 export type { Def }

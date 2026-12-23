@@ -2,7 +2,7 @@
 
 **Ad (en çok 30):** Emu Kent
 **Alt başlık (en çok 30):** Sahilde kendi kentini kur
-**Tanıtım metni (en çok 170):** Yolu çiz, evleri dik, parkı unutma. Sonra üç emudan oluşan jüriyi çağır ve puanını bekle. İnternetsiz, reklamsız, tamamı tek elle oynanır.
+**Tanıtım metni (en çok 170):** Yolu çiz, evleri dik, parkı unutma. Sonra üç emudan oluşan jüriyi çağır ve puanını bekle. Tek elle, internetsiz de oynanır.
 **Anahtar kelimeler (en çok 100):** şehir kurma,belediye,simülasyon,strateji,çevrimdışı,inşa,köprü,ada,trafik,başkan,bina,kasaba
 
 ## Açıklama
@@ -27,9 +27,10 @@ NELER VAR?
 • Gece ve gündüz, yağmur, kar, yanan pencereler, dönen fener ışığı
 • Trafik, kirlilik ve hizmet haritaları
 • 18 rozet ve arayüzsüz fotoğraf modu
+• Ne kuracağını bilemezsen öneri veren danışman
 • Türkçe ve İngilizce
 
-İnternet gerekmez. Hesap yok, reklam yok, uygulama içi satın alma yok, veri toplanmaz.
+Hesap gerekmez, internetsiz de oynanır. Oyun ücretsizdir; reklam ve isteğe bağlı satın alma içerir. Başkan Paketi bölüm arası reklamları kaldırır.
 
 ## Yenilikler (1.0)
 

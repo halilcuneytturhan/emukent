@@ -13,7 +13,7 @@ export class Game {
   constructor(canvas: HTMLCanvasElement) { this.stage = new Stage(canvas, settings.quality); this.stage.dayLock = settings.dayLock }
   start() {
     const loop = (t: number) => { requestAnimationFrame(loop); if (this.hidden) { this.last = t; return } const dt = Math.min(.1, (t - this.last) / 1000 || .016); this.last = t; this.frame(dt) }; requestAnimationFrame(loop)
-    const hide = () => { if (this.hidden) return; this.hidden = true; this.save(); audio.suspend() }, show = () => { this.hidden = false; audio.resume() }
+    const hide = () => { if (this.hidden) return; this.hidden = true; void this.save(); audio.suspend() }, show = () => { this.hidden = false; audio.resume() }
     document.addEventListener('visibilitychange', () => document.hidden ? hide() : show()); void App.addListener('appStateChange', s => s.isActive ? show() : hide()); addEventListener('pagehide', hide)
   }
   open(id: string | Save, playing: boolean) {
@@ -21,7 +21,7 @@ export class Game {
   }
   private frame(dt: number) {
     if (!this.city) return; const sp = this.paused ? 0 : this.speed
-    if (sp) { this.acc += dt * sp; let n = 0; while (this.acc >= 1 && n++ < 5) { this.acc -= 1; this.city.tick(); if (this.playing) { this.badges(); this.ui.tick?.(); if (++this.since >= 15) this.save() } } }
+    if (sp) { this.acc += dt * sp; let n = 0; while (this.acc >= 1 && n++ < 5) { this.acc -= 1; this.city.tick(); if (this.playing) { this.badges(); this.ui.tick?.(); if (++this.since >= 15) void this.save() } } }
     this.flush(); this.stage.update(dt, dt * Math.min(sp, 2.5))
     if (this.stage.quality && dt > .045) { if (++this.slow > 240) { this.slow = 0; this.stage.r.setPixelRatio(Math.max(1, this.stage.r.getPixelRatio() * .8)) } } else this.slow = Math.max(0, this.slow - 1)
   }
@@ -37,5 +37,5 @@ export class Game {
     }
   }
   private badges() { for (const b of BADGES) if (!progress.badges.includes(b.id) && b.ok(this.city)) { progress.badges.push(b.id); void saveProgress(); this.ui.badge?.(b.id) } }
-  save() { this.since = 0; if (this.playing) void saveCity(this.city.save()) }
+  async save() { this.since = 0; if (this.playing) await saveCity(this.city.save()) }
 }
