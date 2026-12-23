@@ -5,6 +5,7 @@ import './style.css'
 import * as audio from './audio'
 import demo from './demo.json'
 import { Game } from './game'
+import { bootFailed, guard } from './kurtar'
 import * as gelir from './gelir'
 import { modelKey } from './gfx/models'
 import { thumbnails } from './gfx/stage'
@@ -27,7 +28,7 @@ async function boot() {
   // resimler parça parça: splash canlandırması takılmasın
   const pics: Record<string, string> = {}, keys = [...DEFS.map(d => modelKey(d.id, 0, 0)), 'ev10', 'ev20', 'yali1', 'yali2', 'juri:beton', 'juri:yesim', 'juri:nuket', 'juri:halk']
   Object.assign(pics, thumbnails(keys.slice(0, 20))); sp.progress(.5); await wait(30); Object.assign(pics, thumbnails(keys.slice(20, 37))); sp.progress(.65); await wait(30); Object.assign(pics, thumbnails(keys.slice(37), 420)); for (const d of DEFS) pics[d.id] = pics[modelKey(d.id, 0, 0)]
-  sp.progress(.75); await wait(30); const canvas = document.getElementById('sahne') as HTMLCanvasElement, game = new Game(canvas); let menu: HTMLElement | null = null, hud: Hud | null = null, tut: { end(): void } | null = null
+  sp.progress(.75); await wait(30); const canvas = document.getElementById('sahne') as HTMLCanvasElement, game = new Game(canvas); guard(canvas, () => game.save()); let menu: HTMLElement | null = null, hud: Hud | null = null, tut: { end(): void } | null = null
   const fade = async (f: () => void) => { const e = h('div.fade'); document.body.append(e); await wait(30); e.classList.add('in'); await wait(330); f(); await wait(120); e.classList.remove('in'); setTimeout(() => e.remove(), 400) }
   const toMenu = (reload = true) => {
     tut?.end(); tut = null; hud?.destroy(); hud = null; game.ui = {}; const st = game.stage
@@ -47,4 +48,4 @@ async function boot() {
   gelir.onGrant((k, n) => { audio.play('rank'); hud?.toast(k === 'vip' ? L('Başkan Paketi açıldı', 'Mayor Pack unlocked') : L(`Kasaya ${num(n)} altın girdi`, `${num(n)} gold added`), I.coin, '', 3600, 'gold') })
   toMenu(); game.start(); void gelir.init(game); sp.progress(.95); await wait(250); await sp.done(); if (import.meta.env.VITE_DENETIM) void import('./denetim').then(m => m.selfPlay(game, open)); if (import.meta.env.DEV) Object.assign(window, { G: { game, open, progress, get hud() { return hud }, t } })
 }
-boot().then(() => console.info('emukent: menü hazır', Math.round(performance.now()), 'ms')).catch(e => console.error('emukent: açılış hatası', String(e), String(e?.stack ?? '')))
+boot().then(() => console.info('emukent: menü hazır', Math.round(performance.now()), 'ms')).catch(e => { console.error('emukent: açılış hatası', String(e), String(e?.stack ?? '')); bootFailed() })

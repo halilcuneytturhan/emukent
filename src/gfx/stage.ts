@@ -232,5 +232,5 @@ export function thumbnails(keys: string[], size = 200): Record<string, string> {
     if (j) { cam.position.set(.45, 1.15, 4.6); cam.lookAt(0, .82, 0); cam.fov = 21 } else { cam.fov = 22; const d = R / Math.sin(11 * Math.PI / 180) * .9; cam.position.set(ct.x + d * .5, ct.y + d * .48, ct.z + d * .72); cam.lookAt(ct) }
     cam.updateProjectionMatrix(); r.render(s, cam); out[k] = r.domElement.toDataURL('image/png'); add.forEach(o => s.remove(o))
   }
-  U.uNight.value = night; U.uSnow.value = snow; U.uDim.value = dim; r.dispose(); r.forceContextLoss(); return out
+  const lost = r.getContext().isContextLost(); U.uNight.value = night; U.uSnow.value = snow; U.uDim.value = dim; r.dispose(); r.forceContextLoss(); if (lost) throw new Error('WebGL bağlamı gitti'); return out
 }
