@@ -1,0 +1,85 @@
+# Gizli anahtar gerektirmez: testleri koşar, iOS uygulamasını simülatör için derler,
+# açar ve açılıştan ekran görüntüleri alır (Actions → çalıştırma → Artifacts).
+name: iOS denetimi
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'ios/**'
+      - 'package-lock.json'
+      - 'capacitor.config.ts'
+      - '.github/workflows/ios-denetim.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-denetim-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  simulator:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Xcode (en yeni kararlı)
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_*.app | grep -v -i beta | sort -V | tail -1)
+          echo "Seçilen: $XCODE"
+          sudo xcode-select -s "$XCODE/Contents/Developer"
+          xcodebuild -version
+
+      - name: Node 24
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Paketler
+        run: npm ci
+
+      - name: Testler
+        run: npm test
+
+      - name: Oyunu derle ve iOS projesine kopyala
+        run: |
+          npm run build
+          npx cap sync ios
+
+      - name: Simülatör için derle
+        run: |
+          set -o pipefail
+          xcodebuild build -project ios/App/App.xcodeproj -scheme App -configuration Release \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/dd" \
+            CODE_SIGNING_ALLOWED=NO | tail -n 60
+          APP="$RUNNER_TEMP/dd/Build/Products/Release-iphonesimulator/App.app"
+          ls "$APP" "$APP/public"
+          test -f "$APP/PrivacyInfo.xcprivacy" && test -f "$APP/public/index.html"
+
+      - name: Simülatörde aç ve görüntü al
+        run: |
+          APP="$RUNNER_TEMP/dd/Build/Products/Release-iphonesimulator/App.app"
+          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for k in sorted(d) if 'iOS' in k for x in d[k] if 'Pro Max' in x['name']][-1])")
+          xcrun simctl bootstatus "$ID" -b
+          xcrun simctl install "$ID" "$APP"
+          mkdir -p "$RUNNER_TEMP/gorsel"
+          xcrun simctl launch "$ID" com.emukent.app
+          for s in 02 06 15 40; do
+            sleep $(( 10#$s == 2 ? 2 : 10#$s == 6 ? 4 : 10#$s == 15 ? 9 : 25 ))
+            xcrun simctl io "$ID" screenshot "$RUNNER_TEMP/gorsel/acilis_$s.png"
+          done
+          xcrun simctl spawn "$ID" launchctl list | grep com.emukent.app
+
+      - name: Görüntüleri sakla
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: simulator-goruntuleri
+          path: ${{ runner.temp }}/gorsel
+          retention-days: 14
