@@ -65,3 +65,4 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:poin
 @media(prefers-reduced-motion:reduce){.sp-ring svg,.council,.tring{animation:none}}
 input[type=range]{-webkit-appearance:none;appearance:none;background:none;height:28px}input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:9px;background:linear-gradient(90deg,var(--g) var(--v,50%),#e3dcc6 var(--v,50%))}input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;margin-top:-9px;border-radius:50%;background:#fff;border:4px solid var(--g);box-shadow:0 2px 5px #0733}
 .g-head b{text-align:left}@media(max-width:350px){.tab span{font-size:9.500px;letter-spacing:-.02em}}
+.policy{display:grid;gap:10px;text-align:left}.policy p{font-size:14.500px;line-height:1.45}.sets .ghost.wide+.ghost.wide{margin-top:0}

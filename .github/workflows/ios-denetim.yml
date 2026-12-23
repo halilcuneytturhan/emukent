@@ -9,6 +9,8 @@ on:
       - 'ios/**'
       - 'package-lock.json'
       - 'capacitor.config.ts'
+      - 'src/**'
+      - 'index.html'
       - '.github/workflows/ios-denetim.yml'
 
 permissions:
@@ -75,6 +77,24 @@ jobs:
             xcrun simctl io "$ID" screenshot "$RUNNER_TEMP/gorsel/acilis_$s.png"
           done
           xcrun simctl spawn "$ID" launchctl list | grep com.emukent.app
+
+      # Son görüntüdeki yazılar okunur: WebGL ya da betik açılmasaydı menü düğmesi çizilmezdi.
+      - name: Ana menü açıldı mı?
+        run: |
+          cat > "$RUNNER_TEMP/oku.swift" <<'SWIFT'
+          import AppKit
+          import Vision
+          for path in CommandLine.arguments.dropFirst() {
+            guard let img = NSImage(contentsOfFile: path), let cg = img.cgImage(forProposedRect: nil, context: nil, hints: nil) else { print("okunamadı"); continue }
+            let r = VNRecognizeTextRequest(); r.recognitionLevel = .accurate
+            try VNImageRequestHandler(cgImage: cg).perform([r])
+            let t = (r.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: " | ")
+            print((path as NSString).lastPathComponent + ": " + t)
+          }
+          SWIFT
+          swift "$RUNNER_TEMP/oku.swift" "$RUNNER_TEMP"/gorsel/*.png | tee "$RUNNER_TEMP/yazilar.txt"
+          while IFS= read -r l; do echo "::notice::$l"; done < "$RUNNER_TEMP/yazilar.txt"
+          tail -1 "$RUNNER_TEMP/yazilar.txt" | grep -Eiq 'Oyna|Play' || { echo "::error::Ana menü görünmedi"; exit 1; }
 
       - name: Görüntüleri sakla
         if: always()
