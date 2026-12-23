@@ -1,0 +1,67 @@
+# Emu Kent
+
+3D sahil kenti kurma oyunu (iOS, App Store). Emu Technologies ailesinden; marka dili EmuAstro ile aynı.
+
+## Kullanıcıyla çalışma
+- Türkçe, samimi konuş. Kullanıcı oyun kararlarını sana bıraktı: **tasarım sorusu sorma, karar ver ve yap.**
+- İstediği: basit olmayan, kapsamlı, grafikleri güçlü bir oyun; logo, ikon ve splash EmuAstro standardında.
+- Yarım ya da "yakında" özellik bırakma. App Store'a gönderim, ücretli işlem ve gizli anahtarlar kullanıcıda.
+
+## Teknoloji
+Vite + TypeScript + Three.js (0.188) + Capacitor 9 (iOS, SPM). Arayüz HTML/CSS, sahne WebGL. Ağ yok, hesap yok, reklam yok:
+"Veri toplanmaz". Kayıt `@capacitor/preferences` ile. Dikey ekran, tek elle oynanır.
+
+## Durum
+- [x] Marka: `brand/logo.py` → `public/brand/layer_emu.png`, `layer_arc.png`, `logo.png`, `brand/ikon_1024.png`, `brand/splash_2732.png`
+- [x] `src/sim/defs.ts` yapılar, yollar, kategoriler, unvanlar
+- [x] `src/sim/maps.ts` 6 bölüm + serbest mod, hedefler, arazi üretimi (henüz görsel olarak denenmedi)
+- [x] `src/i18n.ts` TR/EN
+- [ ] `src/sim/city.ts` simülasyon + vitest
+- [ ] `src/gfx/*` sahne, modeller, su, ajanlar
+- [ ] `src/ui/*`, `index.html`, `src/main.ts`, ses, kayıt, öğretici
+- [ ] `capacitor.config.ts`, `ios/`, ikon seti, TestFlight akışı, gizlilik sayfası, mağaza metinleri
+- [ ] Baştan sona oynayarak test, ekran görüntüleri
+
+## Tasarım
+
+### Simülasyon (`city.ts`, saf mantık, DOM/three yok, saniyede 1 tick)
+- Yapılar belediyeye bağlı yola komşu olmalı (`free` olanlar hariç). Denizin üstüne çizilen yol köprü olur.
+- Enerji/su arz-talep oranı bütün kentin verimini etkiler. Hizmetler yarıçapla kapsar.
+- Konut memnuniyeti (0-100): taban 50; enerji, su, iş, alışveriş, yeşil, okul, sağlık, kültür, ulaşım, deniz manzarası (+);
+  kirlilik, tıkanıklık, yüksek vergi (−). Kırılımı bilgi panelinde göster.
+- Nüfus, kapasite × memnuniyete doğru yavaşça kayar. Ev → apartman (okul + park, ≥62) → kule (sağlık + kültür + ulaşım, ≥76).
+  Bina panelinde "kat izni" ile oyuncu yükselmeyi sınırlayabilir.
+- Trafik: iş yerlerinden yollara çok kaynaklı BFS; her evin yükü en kısa yola eklenir. Yol/bulvar kapasitesi aşılırsa sıkışır.
+  Durak ve vapur yükü azaltır.
+- Gelir: vergi (3 kademe) + dolu işler + turizm − bakım. Turizm kentin memnuniyetiyle çarpılır.
+- Yangın: itfaiye varsa kendiliğinden söner, yoksa oyuncu dokunarak söndürür.
+- Meclis kartları: ~90 saniyede bir iki seçenekli karar (en az 20 kart, TR/EN, esprili).
+- Çevrimdışı gelir: en çok 2 saat, %25.
+
+### Jüri (oyunun imzası)
+Bölüm hedefleri bitince "Jüriyi çağır": üç emu 10 üzerinden puan verir, en zayıf noktaya göre yorum yapar.
+Prof. Beton (ekonomi, yoğunluk), Yeşim (yeşil, temiz hava, kıyı), Kaptan Nüket (trafik, ulaşım, hizmet erişimi).
+Ortalama ≥5 / 7 / 8,5 → 1 / 2 / 3 yıldız. Yıldızlar sonraki bölümü açar (`need`).
+
+### Görsellik
+- Yumuşak, oyuncak gibi low-poly. Modeller kodla üretilir: köşe renkli birleşik geometri, tür başına `InstancedMesh`.
+  Ev ve apartmanlar için en az 3'er çeşit. `glow` köşe özniteliği ile gece yanan pencereler.
+- Arazi: karo merkezlerinden yumuşatılmış yükseklik; kıyı kumsala iner, dağlar, ormanlar, mevsim temaları (`theme`).
+- Deniz: derinliğe göre renk, kıyı köpüğü, parıltı. Gece-gündüz döngüsü, yağmur/kar, bulut, martı.
+- Yaşam: şeritten giden arabalar, kaldırımda yürüyen emular, tekneler, dönen türbinler, dönme dolap, fener ışığı, baca dumanı.
+- İnşaat zıplama animasyonu ve toz; hedef bitince havai fişek.
+- Kamera: sürükle, iki parmakla yakınlaş ve döndür. Piksel oranı en çok 2; hedef 60 fps.
+
+### Arayüz
+- Splash EmuAstro sırasıyla: EMU harfleri → altın yay soldan sağa → "— KENT —" → ince yükleme çubuğu.
+  Zemin `#073C4D` (native splash ile aynı). Zodyak çarkı yerine ince altın çizgili, yavaş dönen bir kent silueti halkası.
+- Renkler: petrol `#073C4D`, altın `#F0A92C`, krem `#FFF4DC`, mercan `#F2715B`, yaprak `#5DB56B`. Yazı: Baloo 2 + Figtree. Emoji ikon kullanma, SVG çiz.
+- Yapı kartlarının küçük resimleri oyunun kendi 3D modellerinden üretilir.
+- Yerleştirme: hayalet yapı + etki yarıçapı + onay düğmesi; yol parmakla sürüklenerek çizilir. Yıkım, hız, katmanlar (trafik, kirlilik, hizmet).
+- Ana menüde arkada canlı kent. Bölüm seçimi, serbest mod, ayarlar (ses, müzik, dil, kalite). İlk bölümde adım adım öğretici.
+- Müzik ve efektler WebAudio ile kodda üretilir.
+
+## Yayın
+- Aynı kuruluşun `emuastro` deposundaki `.github/workflows/ios-testflight.yml` akışını Capacitor'a uyarla
+  (imzasız arşiv + bulut imzalama). Secret'lar: `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8`, `APPLE_TEAM_ID`. Değerlerini kullanıcı girer.
+- Önerilen paket kimliği: `com.emukent.app`.

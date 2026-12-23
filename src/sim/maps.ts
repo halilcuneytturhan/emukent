@@ -1,0 +1,83 @@
+import type { T2 } from '../i18n'
+export const SEA = 0, SAND = 1, GRASS = 2, FOREST = 3, ROCK = 4
+export type Goal =
+  | { k: 'pop' | 'happy' | 'income' | 'clean' | 'flow' | 'green' | 'towers' | 'roads' | 'tourism'; n: number }
+  | { k: 'build'; id: string; n: number }
+export interface MapDef {
+  id: string; name: T2; story: T2; n: number; seed: number; money: number; head: number
+  theme: 'yaz' | 'guz' | 'kis' | 'tropik' | 'bozkir' | 'bahar'
+  hall: [number, number]; land: (x: number, y: number, n: (x: number, y: number, s: number) => number) => number
+  goals: Goal[]; pre?: { id: string; x: number; y: number }[]; need: number; tutorial?: boolean; sandbox?: boolean
+}
+export function rng(seed: number) {
+  let a = seed >>> 0
+  return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 }
+}
+export function noise(seed: number) {
+  const h = (x: number, y: number) => { let n = Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(seed, 1442695041); n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296 }
+  const v = (x: number, y: number) => { const i = Math.floor(x), j = Math.floor(y); let u = x - i, w = y - j; u = u * u * (3 - 2 * u); w = w * w * (3 - 2 * w); return (h(i, j) * (1 - u) + h(i + 1, j) * u) * (1 - w) + (h(i, j + 1) * (1 - u) + h(i + 1, j + 1) * u) * w }
+  return (x: number, y: number, s: number) => v(x / s, y / s) * .65 + v(x / s * 2.1 + 7, y / s * 2.1 + 3) * .35
+}
+// land(): >0 kara, 0–1 arası; >1 dağ, 2+ orman ağırlığı ayrı gürültüden gelir
+const blob = (x: number, y: number, cx: number, cy: number, rx: number, ry: number) => 1 - Math.hypot((x - cx) / rx, (y - cy) / ry)
+
+export const MAPS: MapDef[] = [
+  {
+    id: 'koy', name: ['Martı Koyu', 'Seagull Bay'], theme: 'yaz', n: 22, seed: 11, money: 1500, head: 0, need: 0, tutorial: true, hall: [10, 10],
+    story: ['Küçük bir koy, büyük bir hayal. İlk kentini burada kuruyorsun.', 'A small bay and a big dream. Your first city starts here.'],
+    land: (x, y, n) => Math.max(blob(x, y, 11, 10, 10.5, 9.5) + (n(x, y, 5) - .5) * .5, -1) - Math.max(0, blob(x, y, 13, 20, 5.5, 6)) * 1.6,
+    goals: [{ k: 'pop', n: 30 }, { k: 'build', id: 'park', n: 2 }, { k: 'pop', n: 90 }, { k: 'build', id: 'okul', n: 1 }, { k: 'happy', n: 65 }, { k: 'pop', n: 160 }],
+  },
+  {
+    id: 'vadi', name: ['Çamlı Vadi', 'Pine Valley'], theme: 'guz', n: 24, seed: 23, money: 1800, head: 40, need: 1, hall: [7, 11],
+    story: ['Kenti ikiye bölen bir ırmak var. Köprüleri kur, ormana dokunurken iki kez düşün.', 'A river splits the land. Build bridges, and think twice before touching the forest.'],
+    land: (x, y, n) => { const r = Math.abs(x - 13 - Math.sin(y * .42) * 2.3); let v = Math.min(blob(x, y, 12, 12, 13, 12.5) + (n(x, y, 6) - .4) * .5, 1); if (r < 1.15) v = -.3; if (x > 18 && y < 9 && n(x, y, 4) > .36 && v > .15) v = 2; return v },
+    goals: [{ k: 'roads', n: 30 }, { k: 'pop', n: 140 }, { k: 'green', n: 60 }, { k: 'build', id: 'durak', n: 2 }, { k: 'pop', n: 280 }, { k: 'happy', n: 70 }],
+  },
+  {
+    id: 'ada', name: ['Rüzgârlı Adalar', 'Windy Isles'], theme: 'tropik', n: 26, seed: 37, money: 2400, head: 120, need: 3, hall: [8, 9],
+    story: ['Üç ada, tek kent. Turist çek, ama denizi kirletme.', 'Three islands, one city. Attract tourists without spoiling the sea.'],
+    land: (x, y, n) => Math.max(blob(x, y, 8, 8.5, 6.8, 6.6), blob(x, y, 20, 8.5, 4.6, 5.8), blob(x, y, 15, 20, 8, 4.4)) + (n(x, y, 4) - .5) * .22,
+    goals: [{ k: 'build', id: 'fener', n: 1 }, { k: 'build', id: 'otel', n: 1 }, { k: 'pop', n: 300 }, { k: 'tourism', n: 60 }, { k: 'clean', n: 85 }, { k: 'pop', n: 450 }],
+  },
+  {
+    id: 'liman', name: ['Eski Liman', 'Old Harbour'], theme: 'bozkir', n: 26, seed: 53, money: 2600, head: 200, need: 5, hall: [12, 12],
+    story: ['Bacalar tütüyor, halk mutsuz. Eski sanayi limanını yeniden yaşanır kıl.', 'Chimneys smoke and people are unhappy. Make the old industrial harbour liveable again.'],
+    land: (x, y, n) => { let v = Math.min(1, (20.5 - y) * .22 + (n(x, y, 5) - .5) * .9); if (x < 1 || x > 24 || y < 1) v = Math.min(v, -.2); if (y > 14 && x > 8 && x < 11) v = -.4; if (y < 5 && x > 15 && n(x, y, 4) > .4 && v > 0) v = 2; return v },
+    pre: [{ id: 'termik', x: 14, y: 9 }, { id: 'fabrika', x: 10, y: 9 }, { id: 'fabrika', x: 16, y: 11 }, { id: 'ev', x: 11, y: 14 }, { id: 'ev', x: 14, y: 14 }, { id: 'ev', x: 15, y: 14 }, { id: 'sukulesi', x: 18, y: 14 }],
+    goals: [{ k: 'build', id: 'geridonusum', n: 2 }, { k: 'pop', n: 300 }, { k: 'clean', n: 80 }, { k: 'flow', n: 75 }, { k: 'towers', n: 4 }, { k: 'pop', n: 600 }],
+  },
+  {
+    id: 'yayla', name: ['Karlı Yayla', 'Snowy Plateau'], theme: 'kis', n: 26, seed: 71, money: 3000, head: 280, need: 8, hall: [11, 13],
+    story: ['Arazi dar, kış uzun. Enerjiyi ve her karış toprağı iyi kullan.', 'Land is scarce and winter is long. Use your energy and every inch of ground well.'],
+    land: (x, y, n) => { let v = Math.min(1, blob(x, y, 13, 13, 13.4, 13) + (n(x, y, 6) - .35) * .5); if (v > .1 && n(x + 40, y, 5) > .56 && Math.hypot(x - 12, y - 14) > 4) v = 2; if (blob(x, y, 18, 18, 3.4, 2.6) > 0) v = -.3; return v },
+    goals: [{ k: 'build', id: 'gunes', n: 2 }, { k: 'pop', n: 450 }, { k: 'towers', n: 8 }, { k: 'income', n: 80 }, { k: 'happy', n: 72 }, { k: 'pop', n: 900 }],
+  },
+  {
+    id: 'baskent', name: ['Emu Başkent', 'Emu Capital'], theme: 'bahar', n: 32, seed: 97, money: 5000, head: 420, need: 11, hall: [15, 15],
+    story: ['Jürinin son sınavı: emuların başkentini sen planlıyorsun.', 'The jury\'s final exam: you are planning the emu capital.'],
+    land: (x, y, n) => { let v = Math.min(1, blob(x, y, 16, 16, 16.4, 15.6) + (n(x, y, 7) - .4) * .55); const r = Math.abs(y - 20 - Math.sin(x * .36) * 1.8); if (r < 1) v = -.3; if (x < 10 && y < 9 && v > .2 && n(x, y, 4) > .4) v = 2; return v },
+    goals: [{ k: 'pop', n: 700 }, { k: 'build', id: 'muze', n: 1 }, { k: 'build', id: 'stadyum', n: 1 }, { k: 'towers', n: 20 }, { k: 'flow', n: 75 }, { k: 'happy', n: 75 }, { k: 'pop', n: 1800 }],
+  },
+  {
+    id: 'serbest', name: ['Serbest Kent', 'Free City'], theme: 'yaz', n: 34, seed: 131, money: 12000, head: 1e8, need: 0, sandbox: true, hall: [16, 16],
+    story: ['Hedef yok, acele yok. Bütün yapılar açık.', 'No goals, no rush. Everything is unlocked.'],
+    land: (x, y, n) => { let v = Math.max(blob(x, y, 15, 16, 14.5, 13), blob(x, y, 28, 26, 5, 6)) + (n(x, y, 6) - .42) * .6; if (v > .25 && x > 20 && y < 11 && n(x, y, 4) > .42) v = 2; return Math.min(v, 2) },
+    goals: [],
+  },
+]
+export function buildTerrain(m: MapDef): Uint8Array {
+  const N = m.n, f = noise(m.seed), g = noise(m.seed + 999), out = new Uint8Array(N * N)
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const edge = Math.min(x, y, N - 1 - x, N - 1 - y)
+    let v = m.land(x, y, f); if (edge === 0) v = -1
+    const nearHall = Math.max(Math.abs(x - m.hall[0]), Math.abs(y - m.hall[1])) < 4
+    if (v >= 2) out[y * N + x] = nearHall ? GRASS : ROCK
+    else if (v > .02) out[y * N + x] = g(x, y, 4.5) > (m.id === 'vadi' ? .5 : .62) && !nearHall ? FOREST : GRASS
+  }
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const i = y * N + x; if (out[i] !== GRASS && out[i] !== FOREST) continue
+    for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (out[(y + b) * N + x + a] === SEA) out[i] = SAND
+  }
+  return out
+}
