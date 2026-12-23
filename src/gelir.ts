@@ -42,7 +42,7 @@ export async function init(g: Game) {
 export async function loadPrices() { if (DEV) return true; if (!NATIVE) return false; try { for (const p of (await N.products({ ids: [...PACKS.map(k => k.id), VIP] })).products) price[p.id] = p.price } catch { /* çevrimdışı */ } return Object.keys(price).length > 0 }
 export async function buy(id: string) {
   if (busy) return 'busy'; busy = true
-  try { if (DEV) { await grant(id, 'dev' + Date.now()); return 'ok' } return (await N.buy({ id })).status } catch { return 'error' } finally { busy = false }
+  try { if (DEV) { await grant(id, 'dev' + Math.random()); return 'ok' } return (await N.buy({ id })).status } catch { return 'error' } finally { busy = false }
 }
 export async function restore() { if (DEV) return progress.vip; try { const { owned } = await N.restore(); if (owned.includes(VIP)) { progress.vip = true; await saveProgress() } return owned.includes(VIP) } catch { return false } }
 

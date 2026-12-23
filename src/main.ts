@@ -45,6 +45,6 @@ async function boot() {
   addEventListener('dil', () => { if (hud) { const old = hud; const ev = game.ui; old.destroy(); hud = new Hud(game, pics, leave, jury); document.body.append(hud.el); const H = hud; game.ui = { ...ev, event: e => H.event(e), badge: b => H.badge(b) } } })
   for (const e of ['pointerdown', 'touchend', 'keydown']) addEventListener(e, () => audio.unlock(), { passive: true })
   gelir.onGrant((k, n) => { audio.play('rank'); hud?.toast(k === 'vip' ? L('Başkan Paketi açıldı', 'Mayor Pack unlocked') : L(`Kasaya ${num(n)} altın girdi`, `${num(n)} gold added`), I.coin, '', 3600, 'gold') })
-  toMenu(); game.start(); void gelir.init(game); sp.progress(.95); await wait(250); await sp.done(); if (import.meta.env.DEV) Object.assign(window, { G: { game, open, progress, get hud() { return hud }, t } })
+  toMenu(); game.start(); void gelir.init(game); sp.progress(.95); await wait(250); await sp.done(); if (import.meta.env.VITE_DENETIM) void import('./denetim').then(m => m.selfPlay(game, open)); if (import.meta.env.DEV) Object.assign(window, { G: { game, open, progress, get hud() { return hud }, t } })
 }
-boot().then(() => console.info('emukent: menü hazır', Math.round(performance.now()), 'ms')).catch(e => console.error('emukent: açılış hatası', String(e?.stack ?? e)))
+boot().then(() => console.info('emukent: menü hazır', Math.round(performance.now()), 'ms')).catch(e => console.error('emukent: açılış hatası', String(e), String(e?.stack ?? '')))

@@ -3,7 +3,8 @@ import { BADGES } from '../badges'
 import { buzz, type Game } from '../game'
 import type { Overlay } from '../gfx/stage'
 import { L, num, t, type T2 } from '../i18n'
-import { advise, type Tip } from '../sim/advice'
+import { advise, cost as tipCost, type Tip } from '../sim/advice'
+import { place, roadPlan, swap, widenPlan } from '../sim/plan'
 import { FIELDS, NAMES_LVL, REASON, WHY, type Building, type Ev, type Why } from '../sim/city'
 import { AVENUE_COST, AVENUE_UNLOCK, BRIDGE_COST, CATS, DEF, DEFS, RANKS, ROAD_COST, type Cat, type Def, type Field } from '../sim/defs'
 import type { Goal } from '../sim/maps'
@@ -33,9 +34,9 @@ const goalIcon = (g: Goal): Icon => ({ pop: 'people', happy: 'happy', income: 'c
 const MOD: Record<ModK, [T2, Icon]> = { happy: [['memnuniyet', 'happiness'], 'happy'], income: [['gelir', 'income'], 'coin'], tour: [['turizm', 'tourism'], 'camera'], clean: [['temiz hava', 'clean air'], 'leaf'], traffic: [['trafik', 'traffic'], 'car'] }
 
 type Tab = Cat | 'oner'
-type Tool = { k: 'none' } | { k: 'place'; id: string; x: number; y: number } | { k: 'road'; kind: 1 | 2 } | { k: 'bin'; sel?: { x: number; y: number } }
+type Tool = { k: 'none' } | { k: 'place'; id: string; x: number; y: number; swap?: boolean } | { k: 'road'; kind: 1 | 2; plan?: [number, number][]; then?: string } | { k: 'bin'; sel?: { x: number; y: number } }
 export class Hud {
-  el = h('div.hud'); tool: Tool = { k: 'none' }; private cat: Tab | null = null; private lastCat: Tab = 'oner'; want: string | null = null; teaching = false; private $: Record<string, HTMLElement> = {}; private paint: [number, number][] = []; private painting = false; private timer = 0; private sel: Building | null = null; private panel: { el: HTMLElement; close: () => void; update?: () => void } | null = null; photo = false; seenNew = new Set<string>(); private sideFor = ''
+  el = h('div.hud'); tool: Tool = { k: 'none' }; private cat: Tab | null = null; private lastCat: Tab = 'oner'; want: string | null = null; teaching = false; private full = new Set<string>(); private fullAt = 0; private shown = ''; private $: Record<string, HTMLElement> = {}; private paint: [number, number][] = []; private painting = false; private timer = 0; private sel: Building | null = null; private panel: { el: HTMLElement; close: () => void; update?: () => void } | null = null; photo = false; seenNew = new Set<string>(); private sideFor = ''
   constructor(public game: Game, public pics: Record<string, string>, private exit: () => void, private onJury: () => void) {
     const { $ } = this, c = game.city
     $.money = h('b'); $.net = h('small'); $.pop = h('b'); $.rank = h('small'); $.happy = h('b'); $.face = h('i.ic'); $.alerts = h('div.alerts'); $.goals = h('div.goals'); $.toasts = h('div.toasts'); $.dock = h('div.dock'); $.tray = h('div.tray'); $.bar = h('div.place'); $.legend = h('div.legend')
@@ -80,11 +81,11 @@ export class Hud {
     const c = this.c, s = c.s, a: [string, Icon, string, string, () => void][] = []
     const fire = c.list.find(b => b.fire); if (fire) a.push(['fire', 'fire', L('Yangın! Dokunarak söndür', 'Fire! Tap to put it out'), 'bad', () => this.game.stage.focus(fire.x + .5, fire.y + .5, 13)])
     const cut = c.list.find(b => !b.link); if (cut) a.push(['cut', 'road', L('Bu yapıya yol lazım', 'This building needs a road'), 'mid', () => this.game.stage.focus(cut.x + .5, cut.y + .5, 14)])
-    const tips = advise(c, 3), tip = tips[0], act = (x: Tip) => () => { if (DEF[x.id].cost > c.money) this.broke(DEF[x.id].cost); else this.begin(x.id) }
-    if (tip?.bad) a.push([tip.id + '!', 'info', `${t(tip.why)}: ${t(DEF[tip.id].name)} ${L('kur', '')}`.trim(), 'bad', act(tip)])
-    if (s.pop > 60 && s.flow < 65) a.push(['jam', 'car', L('Yollar tıkalı, göster', 'Roads are jammed, show me'), 'mid', () => this.setLayer('traffic')])
+    const tips = this.tips(3), tip = tips.find(x => !tips[0].bad && x.id === this.shown && tipCost(x.id) <= c.money) ?? tips[0], act = (x: Tip) => () => { if (tipCost(x.id) > c.money && DEF[x.id]) this.broke(DEF[x.id].cost); else this.take(x.id) }, say = (x: Tip) => x.id === 'bulvar' ? L('Yolu genişlet', 'Widen the road') : x.id === 'yol' ? L('Yolu uzat', 'Extend the road') : `${t(DEF[x.id].name)} ${L('kur', '')}`.trim()
+    this.shown = tip?.id ?? ''; if (tip?.bad) a.push([tip.id + '!', 'info', `${t(tip.why)}: ${say(tip)}`, 'bad', act(tip)])
+    if (s.pop > 60 && s.flow < 65 && tip?.id !== 'bulvar') a.push(['jam', 'car', L('Yollar tıkalı, göster', 'Roads are jammed, show me'), 'mid', () => this.setLayer('traffic')])
     if (s.net < -.3 && s.pop > 10) a.push(['net', 'coin', L('Kent zarar ediyor', 'The city is losing money'), 'mid', () => this.cityPanel('budget')])
-    if (tip && !tip.bad && !this.teaching && DEF[tip.id].cost <= c.money) a.push([tip.id, 'info', `${L('Öneri', 'Tip')}: ${t(DEF[tip.id].name)} ${L('kur', '')}`.trim(), 'tip', act(tip)])
+    if (tip && !tip.bad && !this.teaching && tipCost(tip.id) <= c.money) a.push([tip.id, DEF[tip.id] ? 'info' : 'road', `${DEF[tip.id] ? L('Öneri', 'Tip') : t(tip.why)}: ${say(tip)}`, 'tip', act(tip)])
     const one = this.tool.k === 'none' && !this.cat ? a[0] : undefined, k = (one?.[0] ?? '') + settings.lang; if (k === this.alertKey) return; this.alertKey = k; this.$.alerts.innerHTML = ''; if (!one) return; const [key, ic, tx, cl, fn] = one, pic = this.pics[key.replace('!', '')]
     this.$.alerts.append(h('button.alert.' + cl, { onclick: () => { audio.play('tap'); fn() }, type: 'button' }, pic ? h('img', { src: pic, alt: '' }) : icon(I[ic]), h('span', null, tx), icon(I.next)))
   }
@@ -104,12 +105,18 @@ export class Hud {
 
   // ---- alt çubuk
   private renderDock() {
-    const { $ } = this; $.dock.innerHTML = ''; const road = this.cat === 'yol' || this.tool.k === 'road' || this.tool.k === 'bin', build = (!!this.cat && this.cat !== 'yol') || this.tool.k === 'place', fresh = DEFS.some(d => d.id !== 'belediye' && this.c.unlocked(d.id) && !this.seenNew.has(d.id))
-    const tab = (k: string, on: boolean, ic: string, n: string, fn: () => void, dot = false) => h('button.tab.d-' + k + (on ? '.on' : ''), { onclick: () => { audio.play('tap'); fn() }, type: 'button', 'data-cat': k }, icon(ic), h('span', null, n), dot ? h('i.dot') : null)
-    $.dock.append(tab('yol', road, I.road, L('Yol', 'Road'), () => this.cat === 'yol' ? this.closeTray() : this.openCat('yol')), tab('kur', build, I.house, L('Kur', 'Build'), () => this.cat && this.cat !== 'yol' ? this.closeTray() : this.openCat('oner'), fresh), tab('magaza', false, I.bag, L('Mağaza', 'Shop'), () => this.shop()))
+    const { $ } = this, road = this.cat === 'yol' || this.tool.k === 'road' || this.tool.k === 'bin', build = (!!this.cat && this.cat !== 'yol') || this.tool.k === 'place', fresh = DEFS.some(d => d.id !== 'belediye' && this.c.unlocked(d.id) && !this.seenNew.has(d.id))
+    if (!$.dock.firstChild) {
+      const tab = (k: string, ic: string, n: string, fn: () => void) => { const e = h('button.tab.d-' + k, { onclick: () => { audio.play('tap'); buzz(); e.classList.remove('hop'); void e.offsetWidth; e.classList.add('hop'); fn() }, type: 'button', 'data-cat': k }, icon(ic), h('span', null, n)); return e }
+      $.dock.append(h('i.navpill'), tab('yol', I.road, L('Yol', 'Road'), () => this.cat === 'yol' ? this.closeTray() : this.openCat('yol')), tab('kur', I.house, L('Kur', 'Build'), () => this.cat && this.cat !== 'yol' ? this.closeTray() : this.openCat('oner')), tab('magaza', I.bag, L('Mağaza', 'Shop'), () => this.shop()))
+    }
+    const at = road ? 0 : build ? 1 : this.inShop ? 2 : -1; $.dock.dataset.at = String(at); if (at >= 0) $.dock.style.setProperty('--at', String(at)); $.dock.querySelectorAll('.tab').forEach((e, i) => e.classList.toggle('on', i === at))
+    const kur = $.dock.querySelector('.d-kur')!, dot = kur.querySelector('.dot'); if (fresh && !dot) kur.append(h('i.dot')); else if (!fresh) dot?.remove()
     if (this.cat) this.renderTray()
   }
-  shop() { this.closePanel(); this.closeTray(); if (this.tool.k !== 'none') this.setTool({ k: 'none' }); const p = shop(true, () => { this.panel = null }); this.panel = p }
+  private inShop = false
+  private tips(n: number) { if (this.c.t - this.fullAt > 60 || this.c.t < this.fullAt) { this.full.clear(); this.fullAt = this.c.t } return advise(this.c, n, this.full) }
+  shop() { this.closePanel(); this.closeTray(); if (this.tool.k !== 'none') this.setTool({ k: 'none' }); const p = shop(true, () => { this.panel = null; this.inShop = false; this.renderDock() }); this.panel = p; this.inShop = true; this.renderDock() }
   private broke(cost: number) { audio.play('bad'); poor(cost - this.c.money, () => this.shop()) }
   openCat(cat: Tab) { this.closePanel(); if (this.tool.k !== 'none') this.setTool({ k: 'none' }); this.cat = cat; if (cat !== 'yol') this.lastCat = cat; this.$.tray.innerHTML = ''; this.renderDock(); for (const d of DEFS) if (d.cat === cat && this.c.unlocked(d.id)) this.seenNew.add(d.id) }
   refreshTray() { if (this.cat) this.renderTray() }
@@ -118,14 +125,14 @@ export class Hud {
     const { $ } = this, c = this.c, x = $.tray.querySelector('.cards')?.scrollLeft ?? 0, y = $.tray.querySelector('.cats')?.scrollLeft ?? 0; $.tray.innerHTML = ''; $.tray.classList.add('open'); const cards = h('div.cards')
     const card = (id: string, name: string, cost: string, lock: string | null, pic: HTMLElement, fn: () => void, n: number) => h('button.card' + (lock ? '.lock' : ''), { onclick: () => { if (lock) { audio.play('bad'); this.toast(lock, I.lock, '', 2000); return } if (n > c.money) { this.broke(n); return } audio.play('open'); fn() }, type: 'button', 'data-id': id, 'data-cost': n }, pic, h('b', null, name), h('small', null, lock ? icon(I.lock) : n ? icon(I.coin) : null, cost))
     const build = (d: Def, why?: string) => { const un = c.unlocked(d.id), own = d.unique && c.list.some(b => b.id === d.id), need = d.unlock - c.map.head, k = card(d.id, t(d.name), un ? num(d.cost) : num(need), un ? own ? t(REASON.unique) : null : L(`${num(need)} nüfusta açılır`, `Unlocks at ${num(need)} residents`), h('img.pic', { src: this.pics[d.id], alt: '', draggable: 'false' }), () => this.begin(d.id), d.cost); if (!un) k.querySelector('small')!.append(icon(I.people)); if (why) k.append(h('em.cwhy', null, why)); else if (un && !this.seenNew.has(d.id)) k.append(h('i.new', null, L('yeni', 'new'))); return k }
+    const p = (k: number) => h('div.pic.road' + k, { html: `<svg viewBox="0 0 60 44"><path d="M4 40 22 4h16l18 36z" fill="#5E6B73" stroke="#FFF4DC" stroke-width="3" stroke-linejoin="round"/>${k === 2 ? '<path d="M28.500 6 26 38M31.500 6 34 38" stroke="#F0A92C" stroke-width="2"/><path d="M22 12 14 36M38 12l8 24" stroke="#fff" stroke-width="1.600" stroke-dasharray="4 4"/>' : '<path d="M30 6v32" stroke="#fff" stroke-width="2.600" stroke-dasharray="6 5"/>'}</svg>` })
     if (this.cat === 'yol') {
-      const p = (k: number) => h('div.pic.road' + k, { html: `<svg viewBox="0 0 60 44"><path d="M4 40 22 4h16l18 36z" fill="#5E6B73" stroke="#FFF4DC" stroke-width="3" stroke-linejoin="round"/>${k === 2 ? '<path d="M28.500 6 26 38M31.500 6 34 38" stroke="#F0A92C" stroke-width="2"/><path d="M22 12 14 36M38 12l8 24" stroke="#fff" stroke-width="1.600" stroke-dasharray="4 4"/>' : '<path d="M30 6v32" stroke="#fff" stroke-width="2.600" stroke-dasharray="6 5"/>'}</svg>` })
       cards.append(card('yol1', L('Yol', 'Road'), String(ROAD_COST), null, p(1), () => this.setTool({ k: 'road', kind: 1 }), ROAD_COST)); if (c.avenue) cards.append(card('yol2', L('Bulvar', 'Avenue'), String(AVENUE_COST), null, p(2), () => this.setTool({ k: 'road', kind: 2 }), AVENUE_COST))
       cards.append(card('yik', L('Yık', 'Clear'), L('iade var', 'refund'), null, h('div.pic.pbin', { html: I.bin }), () => { this.closeTray(); this.setTool({ k: 'bin' }) }, 0))
     } else {
       const chip = (k: Tab, n: string) => h('button.cat' + (this.cat === k ? '.on' : ''), { type: 'button', 'data-tab': k, onclick: () => { audio.play('tap'); this.openCat(k) } }, n)
       const cats = h('div.cats', null, chip('oner', L('Önerilen', 'Suggested')), ...CATS.filter(k => k.id !== 'yol' && DEFS.some(d => d.cat === k.id && d.id !== 'belediye' && c.unlocked(d.id))).map(k => chip(k.id, t(k.name)))); $.tray.append(cats); requestAnimationFrame(() => { cats.scrollLeft = y; const on = cats.querySelector<HTMLElement>('.on'); if (on && (on.offsetLeft + on.offsetWidth > cats.scrollLeft + cats.clientWidth || on.offsetLeft < cats.scrollLeft)) cats.scrollLeft = on.offsetLeft - 40 })
-      if (this.cat === 'oner') { const tips = this.want ? [{ id: this.want, why: ['Şimdi bu', 'This one'] as T2, bad: false }] : advise(c, 6); cards.append(...tips.map(x => build(DEF[x.id], t(x.why)))) }
+      if (this.cat === 'oner') { const tips = this.want ? [{ id: this.want, why: ['Şimdi bu', 'This one'] as T2, bad: false }] : this.tips(6); cards.append(...tips.map(x => { if (DEF[x.id]) return build(DEF[x.id], t(x.why)); const k = card(x.id, x.id === 'bulvar' ? L('Yolu genişlet', 'Widen road') : L('Yolu uzat', 'Extend road'), L('çizimi hazır', 'ready to go'), null, p(x.id === 'bulvar' ? 2 : 1), () => this.take(x.id), 0); k.append(h('em.cwhy', null, t(x.why))); return k })) }
       else { const all = DEFS.filter(d => d.cat === this.cat && d.id !== 'belediye'), next = all.filter(d => !c.unlocked(d.id)).sort((a, b) => a.unlock - b.unlock)[0]; cards.append(...all.filter(d => c.unlocked(d.id)).map(d => build(d)), ...(next ? [build(next)] : [])) }
     }
     $.tray.append(cards); cards.scrollLeft = x; this.afford()
@@ -135,37 +142,54 @@ export class Hud {
   // ---- araçlar
   setTool(tl: Tool) {
     const s = this.game.stage; this.tool = tl; this.closePanel(); this.painting = false; this.paint = []; s.mode = tl.k === 'place' ? 'ghost' : tl.k === 'road' ? 'paint' : 'view'; s.setGhost(null); s.path(null); this.$.bar.innerHTML = ''; this.$.bar.classList.toggle('open', tl.k !== 'none'); this.el.classList.toggle('tooling', tl.k !== 'none')
-    if (tl.k === 'place') { s.setGhost(tl.id, tl.x, tl.y, !this.c.check(tl.id, tl.x, tl.y)); s.snapGhost(); this.bar() } else if (tl.k !== 'none') this.bar(); this.renderDock()
+    if (tl.k === 'place') { s.setGhost(tl.id, tl.x, tl.y, !this.block(tl)); s.snapGhost(); this.bar() } else if (tl.k !== 'none') this.bar(); this.renderDock()
   }
-  /** verilen noktaya en yakın uygun yer */
-  suggest(id: string, x: number, y: number): [number, number] {
-    const c = this.c; let b = 1e9, r: [number, number] = [Math.max(1, Math.min(c.n - 2, Math.round(x))), Math.max(1, Math.min(c.n - 2, Math.round(y)))]
-    for (let j = 0; j < c.n; j++) for (let i = 0; i < c.n; i++) { const w = c.check(id, i, j); if (w && w !== 'money') continue; const d = Math.hypot(i - x, j - y); if (d < b) { b = d; r = [i, j] } } return r
+  /** Öneriyi uygular: yapı için yer seçer, yol işi için çizimi hazırlar. */
+  take(id: string) {
+    if (DEF[id]) { this.begin(id); return } const c = this.c, s = this.game.stage, plan = id === 'bulvar' ? widenPlan(c) : roadPlan(c, 'ev', s.tx - .5, s.tz - .5)
+    if (plan) this.showPlan(plan, id === 'bulvar' ? 2 : 1); else this.openCat('yol')
   }
-  begin(id: string) { const s = this.game.stage, [x, y] = this.suggest(id, s.tx - .5, s.tz - .5), z = DEF[id].size / 2; this.cat = null; this.$.tray.innerHTML = ''; this.$.tray.classList.remove('open'); this.setTool({ k: 'place', id, x, y }); s.focus(x + z, y + z, Math.min(s.dist, 22)) }
-  private moveGhost(x: number, y: number) { const tl = this.tool; if (tl.k !== 'place') return; const z = DEF[tl.id].size; x = Math.max(0, Math.min(this.c.n - z, x)); y = Math.max(0, Math.min(this.c.n - z, y)); if (x === tl.x && y === tl.y) return; tl.x = x; tl.y = y; this.game.stage.setGhost(tl.id, x, y, !this.c.check(tl.id, x, y)); this.barState(); buzz() }
+  private hideTray() { this.cat = null; this.$.tray.innerHTML = ''; this.$.tray.classList.remove('open') }
+  private showPlan(plan: [number, number][], kind: 1 | 2, then?: string) { const s = this.game.stage, m = plan[plan.length >> 1]; this.hideTray(); this.setTool({ k: 'road', kind, plan, then }); s.focus(m[0] + .5, m[1] + .5, Math.min(s.dist, 22)); this.drawPlan(plan, kind) }
+  private drawPlan(cells: [number, number][], kind: 1 | 2) { const c = this.c; let cost = 0, ok = true; this.game.stage.path(cells.map(([i, j]) => { const k = c.roadCost(i, j, kind); if (k < 0 || cost + Math.max(0, k) > c.money) ok = false; else cost += k; return [i, j, ok] as [number, number, boolean] })); set(this.$.bar.querySelector<HTMLElement>('.p-cost')!, num(cost)) }
+  /** Uygun yer yoksa önce yolu uzatmayı önerir. */
+  begin(id: string, x = this.game.stage.tx - .5, y = this.game.stage.tz - .5) {
+    const s = this.game.stage, z = DEF[id].size / 2, go = place(this.c, id, x, y); if (go?.k === 'road') { this.showPlan(go.cells, 1, id); return } const at = go?.at
+    if (!at) { this.full.add(id); this.fullAt = this.c.t; this.toast(L('Boş yer yok. Eski bir evi yıkıp yerine kurabilirsin.', 'No free spot. You can demolish an old house and build there.'), I.info, '', 3200) }
+    const [i, j] = at ?? [Math.max(1, Math.min(this.c.n - 2, Math.round(x))), Math.max(1, Math.min(this.c.n - 2, Math.round(y)))]; this.hideTray(); this.setTool({ k: 'place', id, x: i, y: j, swap: go?.k === 'swap' }); s.focus(i + z, j + z, Math.min(s.dist, 22))
+  }
+  private moveGhost(x: number, y: number) { const tl = this.tool; if (tl.k !== 'place') return; const z = DEF[tl.id].size; x = Math.max(0, Math.min(this.c.n - z, x)); y = Math.max(0, Math.min(this.c.n - z, y)); if (x === tl.x && y === tl.y) return; tl.swap = false; tl.x = x; tl.y = y; this.barState(); buzz() }
+  /** kurulmasının önündeki engel; küçük evin yerine kurulacaksa yalnız para sorulur */
+  private block(tl: { id: string; x: number; y: number; swap?: boolean }) { const why = this.c.check(tl.id, tl.x, tl.y); return tl.swap && why !== 'lock' && why !== 'unique' ? this.c.money < this.c.costOf(tl.id, tl.x, tl.y) ? 'money' as const : null : why }
   private confirm() {
-    const tl = this.tool; if (tl.k !== 'place') return; const c = this.c, d = DEF[tl.id], why = c.check(tl.id, tl.x, tl.y); if (why === 'money') { this.broke(d.cost); return } if (why) { audio.play('bad'); buzz('warn'); this.toast(t(REASON[why]), I.info, '', 1700); return }
+    const tl = this.tool; if (tl.k !== 'place') return; const c = this.c, d = DEF[tl.id], why = this.block(tl); if (why === 'money') { this.broke(d.cost); return } if (why) { audio.play('bad'); buzz('warn'); this.toast(t(REASON[why]), I.info, '', 1700); return }
+    if (tl.swap) { swap(c, tl.id, tl.x, tl.y); buzz('medium'); this.game.flush(); this.setTool({ k: 'none' }); this.update(); return }
     c.place(tl.id, tl.x, tl.y); buzz('medium'); this.game.flush(); this.update()
-    if (d.unique || c.money < d.cost) { this.setTool({ k: 'none' }); this.openCat(this.lastCat); return } const [x, y] = this.suggest(tl.id, tl.x, tl.y); this.tool = { k: 'place', id: tl.id, x, y }; this.game.stage.setGhost(tl.id, x, y, !c.check(tl.id, x, y)); this.barState()
+    if (d.unique || c.money < d.cost) { this.setTool({ k: 'none' }); this.openCat(this.lastCat); return } const go = place(c, tl.id, tl.x, tl.y); if (go?.k !== 'site') { if (go?.k === 'road') this.showPlan(go.cells, 1, tl.id); else { this.setTool({ k: 'none' }); this.openCat(this.lastCat) } return } const [x, y] = go.at; this.tool = { k: 'place', id: tl.id, x, y }; this.game.stage.setGhost(tl.id, x, y, !c.check(tl.id, x, y)); this.barState()
   }
   private bar() {
     const b = this.$.bar, tl = this.tool; b.innerHTML = ''; const no = btn('round.no', '', I.close, () => { audio.play('tap'); const cat = tl.k === 'place' ? DEF[tl.id].cat : tl.k === 'road' ? 'yol' : null; this.setTool({ k: 'none' }); if (cat) this.openCat(tl.k === 'place' ? this.lastCat : 'yol') }, L('Vazgeç', 'Cancel'))
     if (tl.k === 'place') { const d = DEF[tl.id]; b.append(no, h('img.pic', { src: this.pics[d.id], alt: '' }), h('div.p-info', null, h('b', null, t(d.name)), h('div.chips', null, ...this.chips(d)), h('small.p-state')), btn('round.yes', '', I.check, () => this.confirm(), L('Kur', 'Build'))); this.barState() }
+    else if (tl.k === 'road' && tl.plan) b.append(no, h('div.p-info', null, h('b', null, tl.kind === 2 ? L('Yolu genişlet', 'Widen the road') : L('Yolu uzat', 'Extend the road')), h('small.p-state', null, tl.kind === 2 ? L('En sıkışık yeri işaretledim. Onayla, bulvar olsun.', 'I marked the busiest stretch. Confirm to make it an avenue.') : L('Yer açmak için çizdim. Onayla ya da kendin çiz.', 'I drew this to make room. Confirm, or draw your own.'))), h('span.p-cost'), btn('round.yes', '', I.check, () => this.lay(), L('Onayla', 'Confirm')))
     else if (tl.k === 'road') b.append(no, h('div.p-info', null, h('b', null, tl.kind === 2 ? L('Bulvar çiz', 'Draw an avenue') : L('Yol çiz', 'Draw a road')), h('small.p-state', null, L('Sürükle ve bırak. İki parmakla kaydır.', 'Drag and release. Pan with two fingers.'))), h('span.p-cost'))
     else if (tl.k === 'bin') b.append(no, h('div.p-info', null, h('b', null, L('Yıkım', 'Demolish')), h('small.p-state', null, L('Yıkmak istediğin yola ya da yapıya dokun.', 'Tap the road or building you want to remove.'))))
+  }
+  /** hazır yol çizimini döşer; bir yapı bekliyorsa ona geçer */
+  private lay() {
+    const tl = this.tool, c = this.c; if (tl.k !== 'road' || !tl.plan) return; const need = tl.plan.reduce((a, [x, y]) => a + Math.max(0, c.roadCost(x, y, tl.kind)), 0); if (need > c.money) { this.broke(need); return }
+    c.drawRoad(tl.plan, tl.kind); audio.play('road'); buzz('medium'); this.game.flush(); this.setTool({ k: 'none' }); this.update(); if (tl.then) this.begin(tl.then, ...tl.plan[tl.plan.length - 1])
   }
   private chips(d: Def) {
     const o: HTMLElement[] = [], add = (ic: Icon, v: string, cl = '') => o.push(h('i.chip' + (cl ? '.' + cl : ''), null, icon(I[ic]), v)); const pm = (v: number) => (v > 0 ? '+' : '−') + num(Math.abs(v))
     if (d.cap) add('people', num(d.cap[0])); if (d.jobs) add('work', num(d.jobs)); if (d.power) add('power', pm(d.power), d.power > 0 ? 'good' : ''); if (d.water) add('water', pm(d.water), d.water > 0 ? 'good' : ''); if (d.tourism) add('camera', '+' + d.tourism, 'good'); if (d.pollution) add('smoke', '+' + d.pollution, 'bad'); if (d.clean && d.clean > 1) add('leaf', '+' + d.clean, 'good'); if (d.cover) for (const f in d.cover) add(FIELD_NAME[f as Field][1], L('alan ', 'area ') + d.cover[f as Field]!, 'good'); return o
   }
   private barState() {
-    const tl = this.tool; if (tl.k !== 'place') return; const c = this.c, d = DEF[tl.id], why = c.check(tl.id, tl.x, tl.y), e = this.$.bar.querySelector<HTMLElement>('.p-state'); if (!e) return; const n = this.game.stage.reach(tl.id, tl.x, tl.y).length
-    set(e, why ? t(REASON[why]) : num(c.costOf(tl.id, tl.x, tl.y)) + L(' altın', ' gold') + (d.cover ? L(` · ${n} konuta ulaşır`, ` · reaches ${n} homes`) : d.pollution && n ? L(` · ${n} konutu kirletir!`, ` · pollutes ${n} homes!`) : '')); e.classList.toggle('neg', !!why || !!(d.pollution && n)); this.$.bar.querySelector('.yes')!.classList.toggle('off', !!why); this.game.stage.setGhost(tl.id, tl.x, tl.y, !why)
+    const tl = this.tool; if (tl.k !== 'place') return; const c = this.c, d = DEF[tl.id], why = this.block(tl), e = this.$.bar.querySelector<HTMLElement>('.p-state'); if (!e) return; const n = this.game.stage.reach(tl.id, tl.x, tl.y).length
+    set(e, why ? t(REASON[why]) : tl.swap ? L('Boş yer yok: küçük evin yerine kurulur', 'No free spot: replaces a small house') : num(c.costOf(tl.id, tl.x, tl.y)) + L(' altın', ' gold') + (d.cover ? L(` · ${n} konuta ulaşır`, ` · reaches ${n} homes`) : d.pollution && n ? L(` · ${n} konutu kirletir!`, ` · pollutes ${n} homes!`) : '')); e.classList.toggle('neg', !!why || !!(d.pollution && n)); this.$.bar.querySelector('.yes')!.classList.toggle('off', !!why); this.game.stage.setGhost(tl.id, tl.x, tl.y, !why)
   }
   private onPaint(p: 'start' | 'move' | 'end', x: number, y: number) {
     const tl = this.tool; if (tl.k !== 'road') return; const c = this.c, s = this.game.stage
-    if (p === 'start') { this.painting = true; this.paint = [[x, y]] } else if (p === 'move' && this.painting) {
+    if (p === 'start') { if (tl.plan) { this.tool = { k: 'road', kind: tl.kind }; this.bar() } this.painting = true; this.paint = [[x, y]] } else if (p === 'move' && this.painting) {
       let [a, b] = this.paint.at(-1)!; const back = this.paint.findIndex(q => q[0] === x && q[1] === y); if (back >= 0) this.paint.length = back + 1; else { let g = 0; while ((a !== x || b !== y) && g++ < 60) { if (Math.abs(x - a) >= Math.abs(y - b)) a += Math.sign(x - a); else b += Math.sign(y - b); if (c.in(a, b)) this.paint.push([a, b]) } }
     } else if (p === 'end') { this.painting = false; if (x >= 0 || this.paint.length > 1) { const n = c.drawRoad(this.paint, tl.kind); if (n) { audio.play('road'); buzz('medium') } else if (this.paint.some(q => c.roadCost(q[0], q[1], tl.kind) < 0)) audio.play('bad') } this.paint = []; s.path([]); set(this.$.bar.querySelector<HTMLElement>('.p-cost')!, ''); this.game.flush(); this.update(); return }
     let cost = 0, ok = true; const cells = this.paint.map(([i, j]) => { const k = c.roadCost(i, j, tl.kind); if (k < 0 || cost + Math.max(0, k) > c.money) ok = false; else cost += k; return [i, j, ok] as [number, number, boolean] }); s.path(cells); set(this.$.bar.querySelector<HTMLElement>('.p-cost')!, num(cost))

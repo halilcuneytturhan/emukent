@@ -1,7 +1,8 @@
 type Kid = Node | string | null | undefined | false
 /** h('div.sinif', {onclick, html, ...}, ...çocuklar) */
 export function h<K extends string>(sel: K, props: Record<string, unknown> | null = null, ...kids: (Kid | Kid[])[]): HTMLElement {
-  const [tag, ...cls] = sel.split('.'), e = document.createElement(tag || 'div'); if (cls.length) e.className = cls.join(' ')
+  const [tag, ...cls] = sel.split('.'); if (!/^[a-z0-9]*$/.test(tag)) throw new Error('geçersiz etiket: ' + sel) // Chrome hoş görür, WebKit durur
+  const e = document.createElement(tag || 'div'); if (cls.length) e.className = cls.join(' ')
   for (const k in props ?? {}) { const v = props![k]; if (v === undefined || v === null || v === false) continue; if (k === 'html') e.innerHTML = v as string; else if (k.startsWith('on')) e.addEventListener(k.slice(2), v as EventListener); else if (k === 'style') e.style.cssText = v as string; else e.setAttribute(k, v === true ? '' : String(v)) }
   for (const k of kids.flat()) if (k) e.append(k); return e
 }

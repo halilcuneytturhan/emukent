@@ -13,8 +13,8 @@ function ring() {
   return `<svg viewBox="0 0 400 400"><g fill="none" stroke="#F0A92C" stroke-width="1.1" stroke-linejoin="round"><path d="${p.join('')}Z"/><circle cx="200" cy="200" r="147"/><path d="${ticks}" stroke-width=".8"/><circle cx="200" cy="200" r="131" stroke-dasharray="1 5"/></g><g fill="#F0A92C">${extra}</g></svg>`
 }
 export function splash() {
-  const bar = h('i'), el = h('div#splash.splash', null, h('div.sp-ring', { html: ring() }), h('div.sp-logo', null, h('img.sp-emu', { src: './brand/layer_emu.png', alt: 'Emu Kent' }), h('img.sp-arc', { src: './brand/layer_arc.png', alt: '' }), h('div.sp-kent', null, h('b'), ...'KENT'.split('').map(c => h('span', null, c)), h('b'))), h('div.sp-bar', null, bar))
-  el.id = 'splash'; el.className = 'splash'; document.body.append(el); const t0 = performance.now()
+  const bar = h('i'), el = h('div.splash', null, h('div.sp-ring', { html: ring() }), h('div.sp-logo', null, h('img.sp-emu', { src: './brand/layer_emu.png', alt: 'Emu Kent' }), h('img.sp-arc', { src: './brand/layer_arc.png', alt: '' }), h('div.sp-kent', null, h('b'), ...'KENT'.split('').map(c => h('span', null, c)), h('b'))), h('div.sp-bar', null, bar))
+  el.id = 'splash'; document.body.append(el); const t0 = performance.now()
   return {
     progress: (v: number) => { bar.style.transform = `scaleX(${v})` },
     async done() { bar.style.transform = 'scaleX(1)'; const left = 3100 - (performance.now() - t0); if (left > 0) await wait(left); el.classList.add('out'); await wait(650); el.remove() },

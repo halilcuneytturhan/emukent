@@ -1,5 +1,6 @@
 import { City } from '../src/sim/city'
 import { DEF } from '../src/sim/defs'
+import { swap, swapSite } from '../src/sim/plan'
 /** Makul bir oyuncu gibi kent kuran bot: bölümlerin bitirilebildiğini ve dengeyi sınar. */
 export function step(c: City) {
   const s = c.s, n = c.n, spare = c.money
@@ -33,15 +34,18 @@ export function step(c: City) {
   for (const k of g) if (k.k === 'build' && c.goalValue(k) < k.n && can(k.id)) { const d = DEF[k.id]; const f = d.cover && Object.keys(d.cover)[0]; if (force(k.id, f ? cover(f, d.cover![f as 'green']!) : farHomes)) return }
   if (c.avenue && c.t % 6 === 0) { const jam = cells.filter(i => c.road[i] === 1 && c.congestion(i) > .7); if (jam.length && spare > 150) { c.drawRoad(jam.slice(0, 5).map(i => [i % n, (i / n) | 0]), 2) } }
   const pick = (ids: string[], f: (x: number, y: number) => number) => { for (const id of ids) if (can(id) && force(id, f)) return true; return false }
-  if (s.powerMake < s.powerUse + 4) { if (pick(['gunes', 'ruzgar'], farHomes)) return; if (spare < 150) return }
-  if (s.waterMake < s.waterUse + 4) { if (pick(['aritma', 'sukulesi'], farHomes)) return; if (spare < 150) return }
+  /** yer kalmadıysa oyunun önerdiği gibi küçük bir evin yerine */
+  const instead = (ids: string[]) => { for (const id of ids) if (can(id)) { const p = swapSite(c, id, hall.x, hall.y); if (p && swap(c, id, ...p)) return true } return false }
+  if (s.powerMake < s.powerUse + 4) { if (pick(['gunes', 'ruzgar'], farHomes) || instead(['gunes', 'ruzgar'])) return; if (spare < 150) return }
+  if (s.waterMake < s.waterUse + 4) { if (pick(['aritma', 'sukulesi'], farHomes) || instead(['aritma', 'sukulesi'])) return; if (spare < 150) return }
   if (s.jobs < s.workers + 5 && pick(s.pop > 500 ? ['teknopark', 'ofis', 'carsi', 'atolye', 'sera', 'dukkan'] : ['ofis', 'balik', 'dukkan', 'sera'], cover('shop', 5))) return
   const need = (f: 'green' | 'school' | 'health' | 'fire' | 'culture' | 'transit' | 'shop', ids: string[], min: number) => s.pop > min && s.covered[f] < .93 && ids.some(id => can(id) && force(id, cover(f, DEF[id].cover![f]!)))
   if (need('green', ['park'], 12) || need('school', ['okul'], 35) || need('transit', ['vapur', 'durak'], 90) || need('health', ['hastane', 'klinik'], 130) || need('culture', ['kutuphane', 'meydan'], 70) || need('fire', ['itfaiye'], 80) || need('shop', ['dukkan'], 20)) return
   if (s.clean < 85 && pick(['geridonusum', 'koru'], (x, y) => c.dirt[c.i(x, y)])) return
   const dirty = c.list.find(b => ['fabrika', 'termik'].includes(b.id)); if (dirty && (dirty.id === 'fabrika' ? s.jobs - 60 > s.workers : s.powerMake - 90 > s.powerUse)) { c.demolish(dirty.x, dirty.y); return }
   if (s.happy > 60 && s.pop > 100 && pick(['otel', 'donmedolap', 'saat'], cover('culture', 6))) return
-  if (s.cap < s.pop * 1.25 + 14 || s.net > 0 && spare > 500) { if (can('ev') && best('ev', (x, y) => near(x, y) - c.dirt[c.i(x, y)] * 4 + (c.field.green[c.i(x, y)] ? 3 : 0) + (c.field.school[c.i(x, y)] ? 2 : 0))) return }
+  const fed = s.powerMake >= s.powerUse && s.waterMake >= s.waterUse // elektriksiz kente ev dikilmez
+  if (fed && (s.cap < s.pop * 1.25 + 14 || s.net > 0 && spare > 500)) { if (can('ev') && best('ev', (x, y) => near(x, y) - c.dirt[c.i(x, y)] * 4 + (c.field.green[c.i(x, y)] ? 3 : 0) + (c.field.school[c.i(x, y)] ? 2 : 0))) return }
   // yer kalmadıysa yol uzat: 3 aralıklı ızgara
   if (spare > 60 && !free.some(i => !line(i % n, (i / n) | 0) && !c.check('ev', i % n, (i / n) | 0))) {
     let b = 1e9, at = -1

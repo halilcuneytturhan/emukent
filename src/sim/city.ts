@@ -171,7 +171,8 @@ export class City {
     this.money += this.cardMoney(e); for (const m of e.mods ?? []) this.mods.push({ ...m }); this.card = null; this.cardT = 80 + this.rnd() * 30
     this.measure()
   }
-  cardMoney(e: Effect) { return Math.round((e.money ?? 0) * (1 + this.s.pop / 160) / 10) * 10 }
+  /** Karar kasayı borca sokmaz: en çok eldeki kadar ödenir. */
+  cardMoney(e: Effect) { return Math.max(-Math.max(0, Math.floor(this.money)), Math.round((e.money ?? 0) * (1 + this.s.pop / 160) / 10) * 10) }
   setTax(l: number) { this.taxLvl = l; this.measure() }
 
   // ---- hesap
@@ -238,7 +239,7 @@ export class City {
       ['work', jr >= 1 ? 6 : 6 - 22 * (1 - jr)], ['shop', f.shop[i] ? 5 : need ? -4 : 0], ['green', g >= 3 ? 10 : g >= 2 ? 8 : g >= 1 ? 5 : 0],
       ['school', f.school[i] ? 5 : need ? -2 : 0], ['health', f.health[i] ? 6 : s.pop > 200 ? -3 : 0], ['culture', f.culture[i] >= 2 ? 6 : f.culture[i] ? 4 : 0],
       ['transit', f.transit[i] ? 3 : 0], ['sea', this.seaView(b) ? 4 : 0], ['dirt', -Math.min(32, this.worst(b, this.dirt) * 4.5)], ['jam', -j],
-      ['tax', this.taxLvl === 0 ? 5 : this.taxLvl === 2 ? -10 : 0], ['crowd', -Math.min(12, s.pop / 110)], ['mood', this.mod('happy')],
+      ['tax', this.taxLvl === 0 ? 5 : this.taxLvl === 2 ? -10 : 0], ['crowd', -Math.min(8, s.pop / 140)], ['mood', this.mod('happy')],
     ]
     return o.map(([k, v]) => [k, Math.round(v * 10) / 10] as [Why, number]).filter(([, v]) => v !== 0)
   }
@@ -348,7 +349,7 @@ export class City {
   }
   /** Oyuncu iflasla kilitlenmesin: azalan sıklıkta destek. */
   private rescue() {
-    this.broke = this.money < 60 && this.s.net < .4 ? this.broke + 1 : 0
+    this.broke = this.money + this.s.net * 60 < 90 ? this.broke + 1 : 0
     if (this.broke >= 25) { this.broke = 0; this.aid++; const n = 300; this.money = Math.max(this.money, 0) + n; this.mods.push({ k: 'happy', v: -3, t: 60 }); this.events.push({ k: 'aid', n }) }
   }
 

@@ -1,28 +1,45 @@
 import type { T2 } from '../i18n'
 import type { City } from './city'
 import { DEF, type Field } from './defs'
-/** Danışman: kentin şu an en çok neye ihtiyacı var? `bad` olanlar uyarı, ötekiler öneri. */
+import { freeLand, widenPlan } from './plan'
+/** Danışman: kentin şu an en çok neye ihtiyacı var? `bad` olanlar uyarı, ötekiler öneri. `bulvar` ve `yol` yapı değil, yol işidir. */
 export interface Tip { id: string; why: T2; bad: boolean }
+export const cost = (id: string) => id === 'bulvar' ? 120 : id === 'yol' ? 40 : DEF[id].cost
 const NEED: [Field, string[], T2][] = [
   ['shop', ['dukkan'], ['Alışveriş uzak', 'Shops are far']], ['green', ['park'], ['Yeşil az', 'Little green']], ['school', ['okul'], ['Okul uzak', 'School is far']],
-  ['fire', ['itfaiye'], ['İtfaiye uzak', 'No fire cover']], ['health', ['klinik'], ['Sağlık uzak', 'Clinic is far']], ['culture', ['kutuphane', 'meydan'], ['Eğlence az', 'Little to do']], ['transit', ['durak'], ['Ulaşım zor', 'No transport']],
+  ['fire', ['itfaiye'], ['İtfaiye uzak', 'No fire cover']], ['health', ['hastane', 'klinik'], ['Sağlık uzak', 'Clinic is far']], ['culture', ['kutuphane', 'meydan'], ['Eğlence az', 'Little to do']], ['transit', ['durak'], ['Ulaşım zor', 'No transport']],
 ]
-export function advise(c: City, max = 6): Tip[] {
-  const s = c.s, out: Tip[] = [], has = (id: string) => c.unlocked(id) && !(DEF[id].unique && c.list.some(b => b.id === id))
-  const add = (ids: string[], why: T2, bad = false) => { const open = ids.filter(has), id = open.find(i => DEF[i].cost <= c.money) ?? open.at(-1); if (id && !out.some(t => t.id === id)) out.push({ id, why, bad }) }
-  const big = s.pop > 250
-  if (s.powerUse > s.powerMake) add(big ? ['gunes', 'ruzgar'] : ['ruzgar'], ['Elektrik yetmiyor', 'Not enough power'], true)
-  if (s.waterUse > s.waterMake) add(big ? ['aritma', 'sukulesi'] : ['sukulesi'], ['Su yetmiyor', 'Not enough water'], true)
-  if (s.pop > 24 && s.jobs < s.workers * .85) add(s.pop > 320 ? ['ofis', 'atolye', 'sera', 'dukkan'] : ['atolye', 'sera', 'dukkan'], ['İş yeri az', 'Jobs are scarce'], true)
+/** `skip`: yeri kalmamış yapılar */
+export function advise(c: City, max = 6, skip?: Set<string>): Tip[] {
+  const s = c.s, out: Tip[] = [], has = (id: string) => !skip?.has(id) && c.unlocked(id) && !(DEF[id].unique && c.list.some(b => b.id === id))
+  // parası yeten ilk yapı; hiçbirine yetmiyorsa en ucuzu
+  const add = (ids: string[], why: T2, bad = false) => { const open = ids.filter(has), id = open.find(i => DEF[i].cost <= c.money) ?? open.sort((a, b) => DEF[a].cost - DEF[b].cost)[0]; if (id && !out.some(t => t.id === id)) out.push({ id, why, bad }) }
+  const big = s.pop > 250, power = big ? ['gunes', 'ruzgar'] : ['ruzgar'], water = big ? ['aritma', 'sukulesi'] : ['sukulesi'], goals = c.activeGoals().map(i => c.map.goals[i]), goal = (k: string) => goals.some(g => g.k === k)
+  if (s.powerUse > s.powerMake) add(power, ['Elektrik yetmiyor', 'Not enough power'], true)
+  if (s.waterUse > s.waterMake) add(water, ['Su yetmiyor', 'Not enough water'], true)
+  if (s.pop > 24 && s.jobs < s.workers * .85) add(s.pop > 320 ? ['teknopark', 'ofis', 'sera', 'atolye', 'dukkan'] : ['sera', 'atolye', 'dukkan'], ['İş yeri az', 'Jobs are scarce'], true)
   if (s.cap < 18) add(['ev'], ['Emulara yuva', 'Homes for emus'])
   if (s.cap >= 18 && !c.list.some(b => b.id === 'dukkan')) add(['dukkan'], ['Alışveriş yok', 'No shops yet'])
-  for (const i of c.activeGoals()) { const g = c.map.goals[i]; if (g.k === 'build') add([g.id], ['Hedefin', 'Your goal']) }
+  for (const g of goals) if (g.k === 'build' && c.goalValue(g) < g.n) add([g.id], ['Hedefin', 'Your goal'])
+  if (goal('roads')) out.push({ id: 'yol', why: ['Hedefin', 'Your goal'], bad: false })
+  if (s.net < s.pop * .015 && s.pop > 12 && s.pop >= s.cap * .8) add(['ev'], ['Kasaya vergi', 'More tax income'])
+  if (s.powerUse > s.powerMake * .9) add(power, ['Elektrik azalıyor', 'Power is low'])
+  if (s.waterUse > s.waterMake * .9) add(water, ['Su azalıyor', 'Water is low'])
+  if (s.pop > 60 && s.flow < 78 && c.avenue && widenPlan(c)) out.push({ id: 'bulvar', why: ['Trafik sıkışık', 'Heavy traffic'], bad: false })
+  if (s.net > 4 && (goal('tourism') || (c.money > 5000 && s.happy > 55))) add(['muze', 'donmedolap', 'saat', 'fener', 'otel'], ['Turist çeker', 'Draws tourists'])
+  // Bir hizmet, tek seferde yeterince kişiye ulaşacaksa önerilir; üç beş ev için gider yaratılmaz.
+  const homes = c.list.filter(b => DEF[b.id].cap), reach = (f: Field, id: string) => { const r = DEF[id].cover![f]! * .8, far = homes.filter(h => !c.field[f][c.i(h.x, h.y)]); let m = 0; for (const a of far) { let v = 0; for (const b of far) if (Math.hypot(a.x - b.x, a.y - b.y) <= r) v += b.pop; if (v > m) m = v } return m }
+  const needs = s.pop > 12 ? NEED.filter(n => s.covered[n[0]] < .85 && reach(n[0], n[1][n[1].length - 1]) >= Math.max(5, s.pop * .04)).sort((a, b) => s.covered[a[0]] - s.covered[b[0]]) : [], need = (min: number) => { for (const [f, ids, why] of needs) if (s.covered[f] < min) add(ids, why) }
+  // Arazi daraldıkça hizmet öne geçer: evler yayılmak yerine kata çıksın.
+  const tight = freeLand(c) < .5; if (s.pop > 40) need(tight ? .82 : .6)
+  if (s.clean < 78 && s.net > 1) add(['geridonusum', 'koru', 'park'], ['Hava kirli', 'Dirty air'])
+  if (goal('income') && s.net > 4 && s.jobs < s.workers * 1.25) add(['teknopark', 'otel', 'carsi', 'ofis'], ['Gelir getirir', 'Brings income'])
   if (s.pop >= s.cap * .85 && s.happy > 45) add(['ev'], ['Yer kalmadı', 'No room left'])
-  if (s.pop > 12) for (const [, ids, why] of NEED.filter(n => s.covered[n[0]] < .7).sort((a, b) => s.covered[a[0]] - s.covered[b[0]])) add(ids, why)
-  if (s.powerUse > s.powerMake * .85) add(['ruzgar'], ['Elektrik azalıyor', 'Power is low'])
-  if (s.waterUse > s.waterMake * .85) add(['sukulesi'], ['Su azalıyor', 'Water is low'])
-  if (s.clean < 75) add(['geridonusum', 'koru', 'park'], ['Hava kirli', 'Dirty air'])
-  for (const i of c.activeGoals()) if (c.map.goals[i].k === 'tourism') add(['donmedolap', 'saat', 'fener', 'kentparki', 'meydan'], ['Turist çeker', 'Draws tourists'])
-  add(['ev'], ['Nüfus artar', 'More residents']); add(['park'], ['Halk sever', 'People love it']); add(['dukkan'], ['Gelir ve iş', 'Income and jobs'])
-  return out.slice(0, max)
+  need(.85)
+  if (s.happy > 58 && s.pop > s.cap * .7) add(['ev'], ['Nüfus artar', 'More residents'])
+  if (s.pop > 12 && s.happy < 80) add(['park'], ['Halk sever', 'People love it'])
+  if (!out.length || max > 3) { add(['ev'], ['Nüfus artar', 'More residents']); add(['park'], ['Halk sever', 'People love it']); add(['dukkan'], ['Gelir ve iş', 'Income and jobs']) }
+  // Uyarılar önde; birazdan parası yetecek hedef beklenir, uzak olanlar arkaya geçer.
+  const far = (t: Tip) => !t.bad && cost(t.id) > c.money + Math.max(0, s.net) * 45 || !t.bad && cost(t.id) > 400 && s.pop < 40 ? 1 : 0
+  return out.sort((a, b) => far(a) - far(b)).slice(0, max)
 }

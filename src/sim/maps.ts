@@ -51,7 +51,7 @@ export const MAPS: MapDef[] = [
     id: 'yayla', name: ['Karlı Yayla', 'Snowy Plateau'], theme: 'kis', n: 26, seed: 71, money: 3000, head: 280, need: 8, hall: [11, 13],
     story: ['Arazi dar, kış uzun. Enerjiyi ve her karış toprağı iyi kullan.', 'Land is scarce and winter is long. Use your energy and every inch of ground well.'],
     land: (x, y, n) => { let v = Math.min(1, blob(x, y, 13, 13, 13.4, 13) + (n(x, y, 6) - .35) * .5); if (v > .1 && n(x + 40, y, 5) > .56 && Math.hypot(x - 12, y - 14) > 4) v = 2; if (blob(x, y, 18, 18, 3.4, 2.6) > 0) v = -.3; return v },
-    goals: [{ k: 'build', id: 'gunes', n: 2 }, { k: 'pop', n: 450 }, { k: 'towers', n: 8 }, { k: 'income', n: 80 }, { k: 'happy', n: 72 }, { k: 'pop', n: 900 }],
+    goals: [{ k: 'build', id: 'gunes', n: 2 }, { k: 'pop', n: 450 }, { k: 'towers', n: 8 }, { k: 'income', n: 50 }, { k: 'happy', n: 72 }, { k: 'pop', n: 700 }],
   },
   {
     id: 'baskent', name: ['Emu Başkent', 'Emu Capital'], theme: 'bahar', n: 32, seed: 97, money: 5000, head: 420, need: 11, hall: [15, 15],

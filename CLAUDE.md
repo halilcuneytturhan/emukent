@@ -19,7 +19,7 @@ Gelir: AdMob (ödüllü + bölüm arası, kişiselleştirilmemiş, ATT yok) ve S
 - [x] `src/sim/city.ts` simülasyon, `cards.ts` 26 meclis kartı, `jury.ts`; testler: `test/bot.ts` her bölümü baştan sona oynar (denge için)
 - [x] `src/gfx/*` sahne (`stage.ts`), 50+ model (`models.ts`), arazi/deniz (`world.ts`), yollar, ajanlar, efektler. Denemek için `dev/gallery.html` ve `dev/scene.html`
 - [x] `src/ui/*`, `index.html`, `src/main.ts`, `src/game.ts` (döngü), `src/audio.ts` (kodla müzik/efekt), `src/store.ts` (kayıt), `src/badges.ts` (18 rozet), öğretici. Menü arkasındaki kent `src/demo.json`
-- [x] `capacitor.config.ts`, `ios/` (SPM, yalnız iPhone, dikey), ikon ve açılış, `ios-testflight.yml`, anahtarsız `ios-denetim.yml` (simülatör), `docs/privacy.html`, mağaza metin ve görselleri `store/`. Capacitor CLI Node 24 ister
+- [x] `capacitor.config.ts`, `ios/` (SPM, yalnız iPhone, dikey), ikon ve açılış, `ios-testflight.yml`, anahtarsız `ios-denetim.yml` (simülatörde açar, `src/denetim.ts` ile bir tur oynar; WebKit hataları burada çıkar), `docs/privacy.html`, mağaza metin ve görselleri `store/`. Capacitor CLI Node 24 ister
 - [x] Baştan sona test: bot 6 bölümü bitirir; öğretici, mağaza, köprü, yıkım, yangın, meclis, jüri, bölüm açılışı ve kayıt tarayıcıda gerçek girdiyle denendi
 - [ ] Kullanıcıda: secret'lar, AdMob ve satın alma kayıtları, TestFlight, gerçek cihazda deneme, App Store gönderimi (`store/YAYIN.md`)
 
@@ -61,6 +61,8 @@ Ortalama ≥5 / 7 / 8,5 → 1 / 2 / 3 yıldız. Yıldızlar sonraki bölümü a�
 
 ### Arayüz
 - **Sade tut** (kullanıcı isteği): altta yalnız Yol · Kur · Mağaza; üstte altın, nüfus+memnuniyet, menü; solda tek hedef ve tek öneri. Yeni düğme eklemeden önce var olan bir yere sığdır.
+- Alt bar EmuFit'in kapsülü gibi: ekrandan ayrı buzlu cam, kayan seçim hapı, yaylanan ikon. Bar yerinde sabittir; hiçbir parçası yukarı taşmaz, küçülüp büyümez. Tepsi ve onay kutusu barın üstünde ayrı kart olarak durur.
+- Öneriye dokunan oyuncu yalnız yeşil düğmeye basar: `plan.ts` yeri seçer, yer yoksa yolu çizer ya da küçük bir evin yerini önerir. `test/oneri.test.ts` bu oyuncunun 6 bölümü bitirdiğini ölçer; öneri ya da denge değişince bozulmamalı.
 - Splash EmuAstro sırasıyla: EMU harfleri → altın yay soldan sağa → "— KENT —" → ince yükleme çubuğu.
   Zemin `#073C4D` (native splash ile aynı). Zodyak çarkı yerine ince altın çizgili, yavaş dönen bir kent silueti halkası.
 - Renkler: petrol `#073C4D`, altın `#F0A92C`, krem `#FFF4DC`, mercan `#F2715B`, yaprak `#5DB56B`. Yazı: Baloo 2 + Figtree. Emoji ikon kullanma, SVG çiz.

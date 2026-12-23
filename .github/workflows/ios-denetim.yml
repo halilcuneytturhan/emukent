@@ -24,7 +24,7 @@ concurrency:
 jobs:
   simulator:
     runs-on: macos-26
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -63,6 +63,7 @@ jobs:
         env:
           # Google'ın herkese açık test reklam birimleri
           EMU_GUNLUK: '1'
+          VITE_DENETIM: '1'
           VITE_ADMOB_REWARDED: ca-app-pub-3940256099942544/1712485313
           VITE_ADMOB_INTERSTITIAL: ca-app-pub-3940256099942544/4411468910
 
@@ -107,9 +108,22 @@ jobs:
             [ $((SECONDS - start)) -gt 420 ] && break
           done
           echo "::notice::$((SECONDS - start)) sn: $yazi"
+          # Menüden sonra oyun kendi kendine bir tur oynar (src/denetim.ts); sonucunu günlüğe yazar.
+          tur=0
+          if [ $ok = 1 ]; then
+            for n in $(seq 1 60); do
+              grep -q 'denetim tamam' "$G/gunluk.txt" && { tur=1; break; }
+              grep -q 'denetim kaldı' "$G/gunluk.txt" && break
+              [ $((n % 4)) = 0 ] && xcrun simctl io "$SIM" screenshot "$G/oyun_$n.png" > /dev/null 2>&1 || true
+              sleep 5
+            done
+            xcrun simctl io "$SIM" screenshot "$G/oyun_son.png" > /dev/null 2>&1 || true
+          fi
           tr -d '\r' < "$G/gunluk.txt" | cut -c1-600 | tail -80
-          tr -d '\r' < "$G/gunluk.txt" | grep -Ei 'emukent:|error|hata|refused|⚡️  \[' | cut -c1-300 | head -8 | while IFS= read -r l; do echo "::notice::$l"; done || true
+          tr -d '\r' < "$G/gunluk.txt" | grep -Ei 'emukent:|error|hata|refused|⚡️  \[' | cut -c1-300 | head -14 | while IFS= read -r l; do echo "::notice::$l"; done || true
           [ $ok = 1 ] || { echo "::error::Ana menü görünmedi"; exit 1; }
+          [ $tur = 1 ] || { echo "::error::Simülatördeki deneme turu tamamlanmadı"; exit 1; }
+          if grep -q 'emukent: hata' "$G/gunluk.txt"; then echo "::error::Oyun sırasında betik hatası"; exit 1; fi
           xcrun simctl spawn "$SIM" launchctl list | grep com.emukent.app
 
       - name: Görüntüleri sakla
