@@ -21,7 +21,7 @@ export function judge(c: City): { list: Verdict[]; avg: number; stars: 0 | 1 | 2
   const s = c.s, homes = c.list.filter(b => DEF[b.id].cap), hl = Math.max(1, homes.length)
   let coast = 0, ugly = 0
   for (let i = 0; i < c.occ.length; i++) if (c.land[i] !== SEA && c.near(i).some(j => c.land[j] === SEA)) { coast++; const b = c.get(c.occ[i]); if ((b && DEF[b.id].pollution) || c.dirt[i] > 1.5) ugly++ }
-  const want = Math.max(40, c.map.goals.reduce((a, g) => g.k === 'pop' ? Math.max(a, g.n) : a, 0) || 1200)
+  const want = Math.max(40, c.goals.reduce((a, g) => g.k === 'pop' ? Math.max(a, g.n) : a, 0) || 1200)
   const parts: Record<Juror, Part[]> = {
     beton: [
       { name: ['Bütçe', 'Budget'], v: c10(2 + s.net / Math.max(6, s.pop * .075) * 8), bad: ['Kasaya baktım, kasa da bana baktı. İkimiz de boştuk.', 'I looked into the treasury and it looked back at me. We were both empty.'] },

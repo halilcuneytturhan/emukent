@@ -23,15 +23,17 @@ const SKY: { t: number; sun: THREE.Color; si: number; hs: THREE.Color; hg: THREE
   [.81, 0xff8d66, 1.4, 0xb79ad0, 0x6d5870, 1.3, 0xd98a90, 0x47508f, .8, 0xb48ab0], [.88, 0x9dbcf0, .75, 0x5c7fc0, 0x2c3c5c, 1.15, 0x1a3352, 0x0c1a33, 1, 0x5a7cb0], [1, 0x9dbcf0, .75, 0x5c7fc0, 0x2c3c5c, 1.15, 0x1a3352, 0x0c1a33, 1, 0x5a7cb0],
 ].map(([t, a, si, hs, hg, hi, f, tp, n, s]) => ({ t, sun: c(a), si, hs: c(hs), hg: c(hg), hi, fog: c(f), top: c(tp), night: n, sea: c(s) }))
 
+/** Elle eğimin sınırları (radyan): sokak hizasına yakın ↔ neredeyse tam tepeden */
+const LOW = .36, HIGH = 1.45
 export class Stage {
   r: THREE.WebGLRenderer; scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(38, 1, .5, 420)
   city: City | null = null; private world!: World; private roads!: Roads; private agents!: Agents; fx = new Fx()
   private sun = new THREE.DirectionalLight(0xffffff, 2.6); private hemi = new THREE.HemisphereLight(0xffffff, 0xffffff, 1.6); private dome: THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>
-  private bodies = new Batches(BODY, this.scene); private clouds = new Batch('bulut', CLOUD, this.scene, 24, false); private rotor = new Batch('pervane', BODY, this.scene, 16); private wheel = new Batch('dolap', BODY, this.scene, 2); private cabin = new Batch('kabin', BODY, this.scene, 24); private beam: THREE.Mesh
+  private bodies = new Batches(BODY, this.scene); private clouds = new Batch('bulut', CLOUD, this.scene, 24, false); private rotor = new Batch('pervane', BODY, this.scene, 16); private wheel = new Batch('dolap', BODY, this.scene, 2); private cabin = new Batch('kabin', BODY, this.scene, 24); private balloon = new Batch('sicakbalon', BODY, this.scene, 6); private beam: THREE.Mesh
   private born = new Map<number, number>(); private rev = -1; private roadRev = ''; private anim = 0; private clock = 0; private frame = 0; private cityGroup = new THREE.Group()
   day = .4; dayLock = false; weather: 'clear' | 'rain' | 'snow' = 'clear'; private weatherT = 70
-  tx = 11; tz = 11; dist = 30; yaw = -.5; private vx = 0; private vz = 0; private goal: { x: number; z: number; d: number; yaw?: number } | null = null; orbit = 0; pitchBias = 0; lift = 0
-  mode: Mode = 'view'; onTap: (x: number, y: number, b?: Building) => void = () => {}; onPaint: (p: 'start' | 'move' | 'end', x: number, y: number) => void = () => {}; onGhost: (x: number, y: number) => void = () => {}; onMove: () => void = () => {}
+  tx = 11; tz = 11; dist = 30; yaw = -.5; private vx = 0; private vz = 0; private goal: { x: number; z: number; d: number; yaw?: number } | null = null; orbit = 0; pitchBias = 0; lift = 0; private tilt = 0
+  mode: Mode = 'view'; onTap: (x: number, y: number, b?: Building) => void = () => {}; onPaint: (p: 'start' | 'move' | 'end', x: number, y: number) => void = () => {}; onGhost: (x: number, y: number) => void = () => {}; onMove: () => void = () => {}; onHold: () => void = () => {}
   private ghost: THREE.Mesh | null = null; private ghostAt = { x: 0, y: 0, s: 1, id: '' }; private ghostMat = toy({ transparent: true, opacity: .82 }); private ring: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>; private tiles: THREE.InstancedMesh; private tileMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: .6, depthWrite: false })
   private over: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial> | null = null; overlay: Overlay = null; private marks = new Map<number, THREE.Sprite>(); private markTex: Record<string, THREE.Texture> = {}; interactive = true
 
@@ -58,7 +60,7 @@ export class Stage {
     if (this.city) { this.world.dispose(); this.agents.dispose(); this.roads.dispose(); this.cityGroup.clear() }
     this.city = city; this.world = new World(city); this.roads = new Roads(); this.agents = new Agents(city, this.world, [.55, .85, 1][this.quality])
     this.cityGroup.add(this.world.group, this.roads.group, this.agents.group); U.uSnow.value = this.world.theme.snow
-    this.tx = city.map.hall[0] + 1; this.tz = city.map.hall[1] + 1.5; this.dist = this.maxDist * .5; this.yaw = -.5; this.goal = null; this.rev = -1; this.roadRev = ''; this.born.clear(); this.day = .4; this.weather = 'clear'; this.weatherT = 60 + Math.random() * 60
+    this.tx = city.map.hall[0] + 1; this.tz = city.map.hall[1] + 1.5; this.dist = this.maxDist * .5; this.yaw = -.5; this.tilt = 0; this.goal = null; this.rev = -1; this.roadRev = ''; this.born.clear(); this.day = .4; this.weather = 'clear'; this.weatherT = 60 + Math.random() * 60
     for (const s of this.marks.values()) this.scene.remove(s); this.marks.clear(); this.setOverlay(null); this.setGhost(null); this.path(null)
     this.sync(true)
   }
@@ -78,7 +80,7 @@ export class Stage {
     this.agents.refresh(); this.pushBodies(); this.lamps(); this.paintOverlay()
   }
   private lastOcc = ''
-  private lamps() { const l: THREE.Vector3[] = []; for (const b of this.city!.list) if (['donmedolap', 'stadyum', 'belediye', 'carsi', 'meydan', 'saat', 'muze', 'otel'].includes(b.id)) { const s = DEF[b.id].size / 2; l.push(new THREE.Vector3(b.x + s, .5, b.y + s), new THREE.Vector3(b.x + s * .4, .3, b.y + s * 1.8), new THREE.Vector3(b.x + s * 1.6, .3, b.y + s * 1.8)) } this.fx.lamps(this.roads.lamps, l) }
+  private lamps() { const l: THREE.Vector3[] = []; for (const b of this.city!.list) if (['donmedolap', 'stadyum', 'belediye', 'carsi', 'meydan', 'saat', 'muze', 'otel', 'avm', 'sinema', 'kale', 'uzay', 'akvaryum', 'marina', 'universite', 'amfi', 'heykel'].includes(b.id)) { const s = DEF[b.id].size / 2; l.push(new THREE.Vector3(b.x + s, .5, b.y + s), new THREE.Vector3(b.x + s * .4, .3, b.y + s * 1.8), new THREE.Vector3(b.x + s * 1.6, .3, b.y + s * 1.8)) } this.fx.lamps(this.roads.lamps, l) }
   private pushBodies() {
     const C = this.city!; this.anim = 0; this.bodies.begin()
     for (const b of C.list) {
@@ -133,20 +135,28 @@ export class Stage {
     if (this.goal) { const g = this.goal, k = 1 - Math.exp(-dt * 4.5); this.tx += (g.x - this.tx) * k; this.tz += (g.z - this.tz) * k; this.dist += (g.d - this.dist) * k; if (g.yaw !== undefined) this.yaw += (g.yaw - this.yaw) * k; if (Math.abs(g.x - this.tx) + Math.abs(g.z - this.tz) + Math.abs(g.d - this.dist) * .2 < .04) this.goal = null }
     else if (!this.ptr.size) { this.tx += this.vx * dt; this.tz += this.vz * dt; const f = Math.exp(-dt * 5); this.vx *= f; this.vz *= f }
     this.yaw += this.orbit * dt; const n = this.city?.n ?? 24; this.tx = clamp(this.tx, -1, n + 1); this.tz = clamp(this.tz, -1, n + 1); this.dist = clamp(this.dist, 7, this.maxDist)
-    const f = (this.dist - 7) / (this.maxDist - 7), pitch = lerp(.6, .98, Math.sqrt(f)) + this.pitchBias, y = Math.sin(pitch) * this.dist, h = Math.cos(pitch) * this.dist
+    const pitch = clamp(this.basePitch() + this.tilt, LOW, HIGH), y = Math.sin(pitch) * this.dist, h = Math.cos(pitch) * this.dist
     this.cam.position.set(this.tx + Math.sin(this.yaw) * h, y, this.tz + Math.cos(this.yaw) * h); this.cam.lookAt(this.tx, 0, this.tz); this.dome.position.copy(this.cam.position)
     if (this.lift) { const W = this.canvas.clientWidth, H = this.canvas.clientHeight; this.cam.setViewOffset(W, H, 0, H * this.lift, W, H) } else if (this.cam.view) this.cam.clearViewOffset()
     const fog = this.scene.fog as THREE.Fog; fog.near = this.dist + 28; fog.far = this.dist + 105; this.cam.updateMatrixWorld()
   }
+  /** Uzaklaştıkça kendiliğinden tepeden bakar; oyuncunun verdiği eğim (`tilt`) buna eklenir. */
+  private basePitch() { return lerp(.6, .98, Math.sqrt((this.dist - 7) / (this.maxDist - 7))) + this.pitchBias }
+  /** Elle çevirme (piksel): sağa-sola döndürür, yukarı-aşağı eğer. */
+  private turn(dx: number, dy: number) { this.yaw -= dx * .008; const b = this.basePitch(); this.tilt = clamp(b + this.tilt + dy * .006, LOW, HIGH) - b; this.vx = this.vz = 0; this.place(0) }
   private ray = new THREE.Raycaster(); private pl = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)
   ground(sx: number, sy: number) { const b = this.canvas.getBoundingClientRect(); this.ray.setFromCamera(new THREE.Vector2((sx - b.left) / b.width * 2 - 1, 1 - (sy - b.top) / b.height * 2), this.cam); return this.ray.ray.intersectPlane(this.pl, new THREE.Vector3()) }
   screen(x: number, y: number, z: number) { const v = new THREE.Vector3(x, y, z).project(this.cam); return { x: (v.x + 1) / 2 * this.canvas.clientWidth, y: (1 - v.y) / 2 * this.canvas.clientHeight, on: v.z < 1 } }
   private pickB(sx: number, sy: number) { this.ground(sx, sy); const R = this.ray.ray, bx = new THREE.Box3(), h = new THREE.Vector3(); let best: Building | undefined, bd = 1e9; for (const b of this.city!.list) { const s = DEF[b.id].size, m = s === 1 ? .12 : .1; bx.min.set(b.x + m, 0, b.y + m); bx.max.set(b.x + s - m, Math.max(.3, this.heightOf(b) * .95), b.y + s - m); if (R.intersectBox(bx, h)) { const d = h.distanceTo(R.origin); if (d < bd) { bd = d; best = b } } } return best }
   private ptr = new Map<number, { x: number; y: number }>()
   private input() {
-    const el = this.canvas; let moved = 0, start = { x: 0, y: 0 }, last = 0, act: 'pan' | 'ghost' | 'paint' | 'none' = 'none', pin = { d: 0, a: 0 }, off = { x: 0, z: 0 }
+    const el = this.canvas; let moved = 0, start = { x: 0, y: 0 }, last = 0, act: 'pan' | 'turn' | 'ghost' | 'paint' | 'none' = 'none', hold = 0, pin = { d: 0, a: 0 }, off = { x: 0, z: 0 }
     const two = () => { const [a, b] = [...this.ptr.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y), a: Math.atan2(b.y - a.y, b.x - a.x), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } }
-    const pan = (x0: number, y0: number, x1: number, y1: number) => { const p = this.ground(x0, y0), q = this.ground(x1, y1); if (!p || !q) return; const dx = p.x - q.x, dz = p.z - q.z, m = this.dist * .5; if (Math.hypot(dx, dz) > m) return; this.tx += dx; this.tz += dz; const t = performance.now(), dt = Math.max(.008, (t - last) / 1000); last = t; this.vx = lerp(this.vx, dx / dt, .35); this.vz = lerp(this.vz, dz / dt, .35); this.place(0) }
+    const pan = (x0: number, y0: number, x1: number, y1: number) => {
+      const p = this.ground(x0, y0), q = this.ground(x1, y1); let dx: number, dz: number
+      if (p && q && Math.hypot(p.x - this.tx, p.z - this.tz) < this.dist * 1.5) { dx = p.x - q.x; dz = p.z - q.z }
+      else { /* alçak açıda ufka yakın yer tutulursa: ekran ölçüsüyle kaydır */ const u = 2 * Math.tan(this.cam.fov * Math.PI / 360) * this.dist / el.clientHeight, a = (x0 - x1) * u, b = (y0 - y1) * u, S = Math.sin(this.yaw), C = Math.cos(this.yaw); dx = a * C + b * S; dz = b * C - a * S }
+      if (Math.hypot(dx, dz) > this.dist * .5) return; this.tx += dx; this.tz += dz; const t = performance.now(), dt = Math.max(.008, (t - last) / 1000); last = t; this.vx = lerp(this.vx, dx / dt, .35); this.vz = lerp(this.vz, dz / dt, .35); this.place(0) }
     el.addEventListener('contextmenu', e => e.preventDefault())
     el.addEventListener('pointerdown', e => {
       if (!this.interactive || !this.city) return; el.setPointerCapture?.(e.pointerId); this.ptr.set(e.pointerId, { x: e.clientX, y: e.clientY }); this.goal = null; this.vx = this.vz = 0; last = performance.now()
@@ -154,19 +164,21 @@ export class Stage {
         moved = 0; start = { x: e.clientX, y: e.clientY }; const g = this.ground(e.clientX, e.clientY); act = 'pan'
         if (this.mode === 'paint' && g && e.button === 0) { act = 'paint'; this.onPaint('start', Math.floor(g.x), Math.floor(g.z)) }
         else if (this.mode === 'ghost' && g && this.ghostAt.id) { const cx = this.ghostAt.x + this.ghostAt.s / 2, cz = this.ghostAt.y + this.ghostAt.s / 2; if (Math.hypot(g.x - cx, g.z - cz) < this.ghostAt.s / 2 + .9 + this.dist * .012) { act = 'ghost'; off = { x: cx - g.x, z: cz - g.z } } }
-      } else if (this.ptr.size === 2) { if (act === 'paint') this.onPaint('end', -1, -1); act = 'none'; pin = two(); moved = 99 }
+        clearTimeout(hold); if (act === 'pan') { if (e.button === 2) act = 'turn'; else hold = window.setTimeout(() => { if (act === 'pan' && moved <= 7 && this.ptr.size === 1) { act = 'turn'; this.onHold() } }, 320) }
+      } else if (this.ptr.size === 2) { clearTimeout(hold); if (act === 'paint') this.onPaint('end', -1, -1); act = 'none'; pin = two(); moved = 99 }
     })
     el.addEventListener('pointermove', e => {
       const p = this.ptr.get(e.pointerId); if (!p) return; const x0 = p.x, y0 = p.y
-      if (this.ptr.size === 2) { const b = two(); p.x = e.clientX; p.y = e.clientY; const a = two(); pan(b.x, b.y, a.x, a.y); this.dist = clamp(this.dist * pin.d / a.d, 7, this.maxDist); let da = a.a - pin.a; da = Math.atan2(Math.sin(da), Math.cos(da)); this.yaw += da; pin = a; this.vx = this.vz = 0; this.onMove(); return }
+      if (this.ptr.size === 2) { const b = two(); p.x = e.clientX; p.y = e.clientY; const a = two(); /* yol çizerken tek parmak meşgul: iki parmak gezdirir */ if (this.mode === 'paint') pan(b.x, b.y, a.x, a.y); else this.turn(a.x - b.x, a.y - b.y); this.dist = clamp(this.dist * pin.d / a.d, 7, this.maxDist); let da = a.a - pin.a; da = Math.atan2(Math.sin(da), Math.cos(da)); this.yaw += da; pin = a; this.vx = this.vz = 0; this.onMove(); return }
       p.x = e.clientX; p.y = e.clientY; moved = Math.max(moved, Math.hypot(e.clientX - start.x, e.clientY - start.y))
       if (act === 'paint') { const g = this.ground(e.clientX, e.clientY); if (g) this.onPaint('move', Math.floor(g.x), Math.floor(g.z)) }
       else if (act === 'ghost' && moved > 5) { const g = this.ground(e.clientX, e.clientY), s = this.ghostAt.s; if (g) this.onGhost(Math.round(g.x + off.x - s / 2), Math.round(g.z + off.z - s / 2)) }
-      else if (act === 'pan' && moved > 7) { if (e.buttons === 2) this.yaw -= (e.clientX - x0) * .008; else pan(x0, y0, e.clientX, e.clientY); this.onMove() }
+      else if (act === 'turn') { this.turn(e.clientX - x0, e.clientY - y0); this.onMove() }
+      else if (act === 'pan' && moved > 7) { pan(x0, y0, e.clientX, e.clientY); this.onMove() }
     })
     const up = (e: PointerEvent) => {
-      if (!this.ptr.delete(e.pointerId)) return
-      if (this.ptr.size === 0) { if (act === 'paint') this.onPaint('end', 0, 0); else if (moved <= 7 && e.type === 'pointerup' && act !== 'none') { const g = this.ground(e.clientX, e.clientY); if (g) this.onTap(Math.floor(g.x), Math.floor(g.z), this.mode === 'view' ? this.pickB(e.clientX, e.clientY) : undefined) } if (performance.now() - last > 80) this.vx = this.vz = 0; act = 'none' } else { act = 'none'; last = performance.now() }
+      if (!this.ptr.delete(e.pointerId)) return; clearTimeout(hold)
+      if (this.ptr.size === 0) { if (act === 'paint') this.onPaint('end', 0, 0); else if (moved <= 7 && e.type === 'pointerup' && e.button !== 2 && act !== 'none') { const g = this.ground(e.clientX, e.clientY); if (g) this.onTap(Math.floor(g.x), Math.floor(g.z), this.mode === 'view' ? this.pickB(e.clientX, e.clientY) : undefined) } if (performance.now() - last > 80) this.vx = this.vz = 0; act = 'none' } else { act = 'none'; last = performance.now() }
     }
     el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up)
     el.addEventListener('wheel', e => { e.preventDefault(); if (!this.interactive) return; this.goal = null; e.shiftKey ? this.yaw += e.deltaY * .002 : this.dist = clamp(this.dist * Math.exp(e.deltaY * .0012), 7, this.maxDist); this.onMove() }, { passive: false })
@@ -189,16 +201,19 @@ export class Stage {
     const k = 1 - Math.exp(-dt * .8); this.fx.rain += ((this.weather === 'rain' ? 1 : 0) - this.fx.rain) * k; this.fx.snowing += ((this.weather === 'snow' ? 1 : 0) - this.fx.snowing) * k
   }
   private spin(dt: number) {
-    const C = this.city!, T = this.clock, tint = TINTS; this.rotor.begin(); this.wheel.begin(); this.cabin.begin(); this.beam.visible = false
+    const C = this.city!, T = this.clock, tint = TINTS; this.rotor.begin(); this.wheel.begin(); this.cabin.begin(); this.balloon.begin(); this.beam.visible = false
     for (const b of C.list) {
       const s = DEF[b.id].size / 2, x = b.x + s, z = b.y + s, r = this.facing(b.id, b.x, b.y)
       if (b.id === 'ruzgar') this.rotor.push(x + Math.sin(r) * .12, 1.625, z + Math.cos(r) * .12, r, 1, tint[7], 0, T * 1.7 + b.v)
       else if (b.id === 'donmedolap') { const a = T * .22; this.wheel.push(x, 1.03, z, r, 1, tint[7], 0, -a); for (let i = 0; i < 12; i++) { const q = a + i / 12 * Math.PI * 2, u = Math.sin(q) * .8; this.cabin.push(x + Math.cos(r) * u, 1.03 + Math.cos(q) * .8, z - Math.sin(r) * u, r, 1, WHEEL[i % 4]) } }
+      // balonlar pistten kalkar, kentin üstünde geniş bir tur atıp geri iner
+      else if (b.id === 'balon') for (let i = 0; i < 4; i++) { const f = (T * .012 + i / 4) % 1, up = Math.sin(f * Math.PI) ** .7, a = f * Math.PI * 2 + i * 1.7, R = up * (2.2 + i * .9); this.balloon.push(x + Math.sin(a) * R + (i % 2 ? .45 : -.45), .05 + up * (2.6 + i * .35), z + Math.cos(a) * R + (i % 2 ? .3 : -.35), T * .1 + i, 1.15, WHEEL[i]) }
       else if (b.id === 'fener' && U.uNight.value > .15) { this.beam.visible = true; this.beam.position.set(x, 1.31, z); this.beam.rotation.y = T * .7; (this.beam.material as THREE.MeshBasicMaterial).opacity = U.uNight.value * .2 }
       const sm = SMOKE[modelKey(b.id, b.lvl, b.v)]; if (sm && b.link) for (const [sx, sy, sz, k] of sm) if (Math.random() < dt * (k < .3 ? .7 : 3.2)) this.fx.smoke(x + Math.cos(r) * sx + Math.sin(r) * sz, sy, z - Math.sin(r) * sx + Math.cos(r) * sz, k, k < .3 || b.id === 'termik' && k === 2 ? 0 : 1)
       if (b.fire && Math.random() < dt * 26) this.fx.fire(x, this.heightOf(b) * .75, z, s * 1.1)
     }
-    this.rotor.end(); this.wheel.end(); this.cabin.end()
+    const v = C.map.crater; if (v && Math.random() < dt * 5) this.fx.smoke(v[0] + (Math.random() - .5) * 1.4, 4.3, v[1] + (Math.random() - .5) * 1.4, 2, 1)
+    this.rotor.end(); this.wheel.end(); this.cabin.end(); this.balloon.end()
     this.clouds.begin(); const n = C.n; for (let i = 0; i < 9; i++) { const a = i * 2.4 + T * .004, R = n * (.66 + (i % 3) * .16); this.clouds.push(n / 2 + Math.cos(a) * R, 5.2 + (i % 4) * .9, n / 2 + Math.sin(a) * R, i, .8 + (i % 3) * .35) } this.clouds.end(); CLOUD.color.copy(this.sun.color).lerp(c(0xffffff), .6).multiplyScalar(1 - U.uNight.value * .2)
     for (const w of this.agents.wakes()) if (Math.random() < dt * 5) this.fx.soft.emit(w.x - Math.sin(w.r) * (w.kind === 'gemi' ? .5 : .2), -.1, w.z - Math.cos(w.r) * (w.kind === 'gemi' ? .5 : .2), 0, 0, 0, .1, .13, 1.6, WAKE, .4)
   }
@@ -228,6 +243,7 @@ export function thumbnails(keys: string[], size = 200): Record<string, string> {
     const j = k.startsWith('juri:'), m = new THREE.Mesh(j ? juror(k.slice(5)) : model(k), mat); m.castShadow = m.receiveShadow = true; s.add(m); const add: THREE.Object3D[] = [m]
     if (k === 'ruzgar') { const p = new THREE.Mesh(model('pervane'), mat); p.position.set(0, 1.625, .12); p.rotation.z = .4; s.add(p); add.push(p) }
     if (k === 'donmedolap') { const p = new THREE.Mesh(model('dolap'), mat); p.position.y = 1.03; s.add(p); add.push(p); for (let i = 0; i < 12; i++) { const q = new THREE.Mesh(model('kabin'), mat); q.position.set(Math.sin(i / 6 * Math.PI) * .8, 1.03 + Math.cos(i / 6 * Math.PI) * .8, 0); s.add(q); add.push(q) } }
+    if (k === 'balon') [[-.45, .06, -.35, 0], [.45, .5, .3, 1]].forEach(([x, y, z, i]) => { const p = new THREE.Mesh(model('sicakbalon').clone(), mat), a = p.geometry.attributes.color, fx = p.geometry.attributes.fx; for (let q = 0; q < a.count; q++) if (fx.getY(q)) a.setXYZ(q, WHEEL[i].r, WHEEL[i].g, WHEEL[i].b); p.position.set(x, y, z); s.add(p); add.push(p) })
     const bb = new THREE.Box3(); add.forEach(o => bb.expandByObject(o)); const ct = bb.getCenter(new THREE.Vector3()), R = bb.getSize(new THREE.Vector3()).length() / 2
     if (j) { cam.position.set(.45, 1.15, 4.6); cam.lookAt(0, .82, 0); cam.fov = 21 } else { cam.fov = 22; const d = R / Math.sin(11 * Math.PI / 180) * .9; cam.position.set(ct.x + d * .5, ct.y + d * .48, ct.z + d * .72); cam.lookAt(ct) }
     cam.updateProjectionMatrix(); r.render(s, cam); out[k] = r.domElement.toDataURL('image/png'); add.forEach(o => s.remove(o))

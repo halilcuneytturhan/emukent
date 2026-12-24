@@ -1,5 +1,8 @@
+import { expect, it } from 'vitest'
+import { judge } from '../src/sim/jury'
+import { MAPS, rng } from '../src/sim/maps'
 import { advise, cost } from '../src/sim/advice'
-import type { City } from '../src/sim/city'
+import { City } from '../src/sim/city'
 import { place, roadPlan, swap, widenPlan } from '../src/sim/plan'
 /** Yalnız ilk öneriye ve yeşil düğmeye basan oyuncu: üç saniyede bir hamle, kendi aklını hiç kullanmaz. */
 export function lazy(c: City, max: number, at: number[] = [], log: Record<string, number> = {}) {
@@ -17,4 +20,10 @@ export function lazy(c: City, max: number, at: number[] = [], log: Record<string
     }
     if (c.card) c.choose(0); for (const b of c.list) if (b.fire) c.douse(b); c.tick(); for (const e of c.events) if (e.k === 'goal') at.push(t); c.events = []
   } return t
+}
+/** Bölümler üç dosyaya dağılır ki aynı anda koşsun. */
+export function tipsOnly(part: number) {
+  for (const m of MAPS.filter(m => !m.sandbox).filter((_, i) => i % 3 === part)) it(`${m.id}: yalnız önerilere uyan oyuncu bölümü bitirir ve yıldız alır`, () => {
+    for (const seed of [42, 7]) { const c = new City(m.id, rng(seed)), t = lazy(c, 2400); console.log(m.id, seed, t, judge(c).stars, 'destek', c.aid); expect(c.finished, `${m.id}/${seed}`).toBe(true); expect(judge(c).stars).toBeGreaterThan(0) }
+  }, 60000)
 }

@@ -1,7 +1,11 @@
 import type { T2 } from './i18n'
 import type { City } from './sim/city'
+import { DEF } from './sim/defs'
+import { MAPS } from './sim/maps'
 import type { Icon } from './ui/icons'
 import { progress, totalStars } from './store'
+const ALL_STARS = MAPS.filter(m => !m.sandbox).length * 3, ICONS = ['fener', 'heykel', 'saat', 'balon', 'donmedolap', 'amfi', 'akvaryum', 'muze', 'kale']
+const has = (c: City, id: string) => c.list.filter(b => b.id === id).length
 export const BADGES: { id: string; ic: Icon; name: T2; desc: T2; ok: (c: City) => boolean }[] = [
   { id: 'ilkev', ic: 'house', name: ['Anahtar teslim', 'Keys in hand'], desc: ['İlk 5 konutunu kur.', 'Build your first 5 homes.'], ok: c => c.list.filter(b => b.id === 'ev').length >= 5 },
   { id: 'yuz', ic: 'people', name: ['Kalabalık olduk', 'Getting crowded'], desc: ['100 nüfusa ulaş.', 'Reach a population of 100.'], ok: c => c.s.pop >= 100 },
@@ -20,5 +24,15 @@ export const BADGES: { id: string; ic: Icon; name: T2; desc: T2; ok: (c: City) =
   { id: 'itfaiyeci', ic: 'fire', name: ['Gönüllü itfaiyeci', 'Volunteer firefighter'], desc: ['Dokunarak 5 yangın söndür.', 'Put out 5 fires by tapping.'], ok: () => progress.stats.fires >= 5 },
   { id: 'baskan', ic: 'council', name: ['Söz meclisten içeri', 'The floor is yours'], desc: ['20 meclis kararı ver.', 'Make 20 council decisions.'], ok: () => progress.stats.cards >= 20 },
   { id: 'insaat', ic: 'work', name: ['Vinç operatörü', 'Crane operator'], desc: ['Toplam 300 yapı kur.', 'Build 300 buildings in total.'], ok: () => progress.stats.built >= 300 },
-  { id: 'yildiz', ic: 'star', name: ['Jüri gözdesi', 'Jury\'s favourite'], desc: ['Bölümlerden 18 yıldızın tamamını topla.', 'Collect all 18 stars.'], ok: () => totalStars() >= 18 },
+  { id: 'yildiz', ic: 'star', name: ['Jüri gözdesi', 'Jury\'s favourite'], desc: ['Bölümlerin bütün yıldızlarını topla.', 'Collect every star in the chapters.'], ok: () => totalStars() >= ALL_STARS },
+  { id: 'ciftci', ic: 'leaf', name: ['Toprak kokusu', 'Smell of the soil'], desc: ['4 çiftlik kur.', 'Build 4 farms.'], ok: c => has(c, 'ciftlik') >= 4 },
+  { id: 'yaz', ic: 'water', name: ['Yaz geldi', 'Summer is here'], desc: ['3 halk plajı ve bir marina kur.', 'Build 3 public beaches and a marina.'], ok: c => has(c, 'plaj') >= 3 && has(c, 'marina') >= 1 },
+  { id: 'enerji', ic: 'power', name: ['Rüzgâr, güneş, dalga', 'Wind, sun and waves'], desc: ['Kömürsüz 200 elektrik üret.', 'Make 200 power without coal.'], ok: c => c.s.powerMake >= 200 && !has(c, 'termik') },
+  { id: 'okumus', ic: 'school', name: ['Diplomalı kent', 'City of graduates'], desc: ['Üniversite, okul ve kütüphaneyi aynı kentte kur.', 'Have a university, a school and a library in one city.'], ok: c => ['universite', 'okul', 'kutuphane'].every(i => has(c, i)) },
+  { id: 'yeralti', ic: 'bus', name: ['Yerin altından', 'Going underground'], desc: ['3 metro istasyonu kur.', 'Build 3 metro stations.'], ok: c => has(c, 'metro') >= 3 },
+  { id: 'gurme', ic: 'bag', name: ['Çarşı pazar', 'Shop till you drop'], desc: ['Pazar yeri, kapalı çarşı ve alışveriş merkezini topla.', 'Own a street market, a grand bazaar and a mall.'], ok: c => ['pazar', 'carsi', 'avm'].every(i => has(c, i)) },
+  { id: 'uzay', ic: 'landmark', name: ['Uçamayan astronot', 'Flightless astronaut'], desc: ['Emu Uzay Üssü\'nü kur.', 'Build the Emu Space Base.'], ok: c => has(c, 'uzay') >= 1 },
+  { id: 'harika', ic: 'camera', name: ['Dokuz harika', 'Nine wonders'], desc: ['Uzay üssü dışındaki dokuz simgeyi aynı kentte topla.', 'Own the nine icons besides the space base in one city.'], ok: c => ICONS.every(i => DEF[i] && has(c, i)) },
+  { id: 'gorev', ic: 'star', name: ['Söz verdim, yaptım', 'Promises kept'], desc: ['Serbest Kent\'te 25 görev bitir.', 'Finish 25 tasks in Free City.'], ok: c => c.tasks >= 25 },
+  { id: 'efsane', ic: 'people', name: ['Efsane kent', 'City of legend'], desc: ['6.000 nüfusa ulaş.', 'Reach a population of 6,000.'], ok: c => c.s.pop >= 6000 },
 ]

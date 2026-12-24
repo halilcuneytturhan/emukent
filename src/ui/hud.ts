@@ -3,7 +3,7 @@ import { BADGES } from '../badges'
 import { buzz, type Game } from '../game'
 import type { Overlay } from '../gfx/stage'
 import { L, num, t, type T2 } from '../i18n'
-import { advise, cost as tipCost, type Tip } from '../sim/advice'
+import { advise, cost as tipCost, starved, type Tip } from '../sim/advice'
 import { place, roadPlan, swap, widenPlan } from '../sim/plan'
 import { FIELDS, NAMES_LVL, REASON, WHY, type Building, type Ev, type Why } from '../sim/city'
 import { AVENUE_COST, AVENUE_UNLOCK, BRIDGE_COST, CATS, DEF, DEFS, RANKS, ROAD_COST, type Cat, type Def, type Field } from '../sim/defs'
@@ -49,10 +49,10 @@ export class Hud {
     this.el.querySelector('.p-money')!.append(h('i.plus', null, '+')); this.el.querySelector('.p-pop')!.append(h('span.mood', null, $.face, $.happy))
     for (const d of DEFS) if (c.unlocked(d.id)) this.seenNew.add(d.id)
     this.renderDock(); this.goals()
-    const s = game.stage; s.onTap = (x, y, b) => this.tap(x, y, b); s.onPaint = (p, x, y) => this.onPaint(p, x, y); s.onGhost = (x, y) => this.moveGhost(x, y)
+    const s = game.stage; s.onTap = (x, y, b) => this.tap(x, y, b); s.onPaint = (p, x, y) => this.onPaint(p, x, y); s.onGhost = (x, y) => this.moveGhost(x, y); s.onHold = () => buzz('light')
     this.timer = window.setInterval(() => this.update(), 200); this.update()
   }
-  destroy() { clearInterval(this.timer); this.setTool({ k: 'none' }); this.closePanel(); this.game.stage.setOverlay(null); this.el.remove(); const s = this.game.stage; s.onTap = () => {}; s.onPaint = () => {}; s.onGhost = () => {} }
+  destroy() { clearInterval(this.timer); this.setTool({ k: 'none' }); this.closePanel(); this.game.stage.setOverlay(null); this.el.remove(); const s = this.game.stage; s.onTap = () => {}; s.onPaint = () => {}; s.onGhost = () => {}; s.onHold = () => {} }
   get c() { return this.game.city }
 
   // ---- sürekli güncellenen sayılar
@@ -67,14 +67,14 @@ export class Hud {
   }
   private cycle() { audio.play('tap'); const g = this.game; if (g.paused) { g.paused = false; g.speed = 1 } else if (g.speed === 1) g.speed = 2; else if (g.speed === 2) g.speed = 4; else g.paused = true; this.update(); this.toast(g.paused ? L('Zaman durdu', 'Paused') : L(`Hız ×${g.speed}`, `Speed ×${g.speed}`), I.play, '', 900) }
   private goals() {
-    const c = this.c, { $ } = this; if (c.map.sandbox) { $.goals.classList.add('hide'); return }
-    const key = c.done.join() + c.judged + settings.lang; if ($.goals.dataset.k !== key) {
+    const c = this.c, { $ } = this, free = !!c.map.sandbox
+    const key = c.done.join() + c.judged + settings.lang + (free ? JSON.stringify(c.goals) : ''); if ($.goals.dataset.k !== key) {
       $.goals.dataset.k = key; $.goals.innerHTML = ''; const n = c.done.filter(Boolean).length
-      const head = h('button.g-head', { onclick: () => { $.goals.classList.toggle('all'); audio.play('tap') }, type: 'button' }, icon(I.star), h('b', null, c.finished ? L('Hedefler tamam', 'Goals complete') : L('Hedefler', 'Goals')), h('small', null, `${n}/${c.done.length}`)); $.goals.append(head)
+      const head = h('button.g-head', { onclick: () => { $.goals.classList.toggle('all'); audio.play('tap') }, type: 'button' }, icon(I.star), h('b', null, free ? L('Görevler', 'Tasks') : c.finished ? L('Hedefler tamam', 'Goals complete') : L('Hedefler', 'Goals')), h('small', null, free ? L(`${c.tasks} bitti`, `${c.tasks} done`) : `${n}/${c.done.length}`)); $.goals.append(head)
       if (c.finished) $.goals.append(btn('gold.sm', c.judged ? L('Jüriyi yeniden çağır', 'Call the jury again') : L('Jüriyi çağır', 'Call the jury'), I.jury, () => this.onJury()))
-      for (const i of c.activeGoals()) { const g = c.map.goals[i]; $.goals.append(h('div.goal', { 'data-i': i }, icon(I[goalIcon(g)]), h('span', null, h('em', null, goalText(g)), h('u', null, h('i')))) ) }
+      for (const i of c.activeGoals()) { const g = c.goals[i]; $.goals.append(h('div.goal', { 'data-i': i }, icon(I[goalIcon(g)]), h('span', null, h('em', null, goalText(g) + (free ? ` · +${num(c.reward(i))}` : '')), h('u', null, h('i')))) ) }
     }
-    for (const e of $.goals.querySelectorAll<HTMLElement>('.goal')) { const g = c.map.goals[+e.dataset.i!], v = c.goalValue(g); (e.querySelector('u i') as HTMLElement).style.width = Math.min(100, Math.max(0, v / g.n * 100)) + '%' }
+    for (const e of $.goals.querySelectorAll<HTMLElement>('.goal')) { const g = c.goals[+e.dataset.i!], v = c.goalValue(g); (e.querySelector('u i') as HTMLElement).style.width = Math.min(100, Math.max(0, v / g.n * 100)) + '%' }
   }
   private alertKey = ''
   private alerts() {
@@ -92,7 +92,7 @@ export class Hud {
   toast(text: string, svg: string | null, img = '', ms = 2800, cls = '') { const box = this.$.toasts; while (box.children.length > 2) box.firstElementChild!.remove(); const e = h('div.toast' + (cls ? '.' + cls : ''), null, img ? h('img', { src: img, alt: '' }) : svg ? icon(svg) : null, h('span', null, text)); box.append(e); setTimeout(() => { e.classList.add('bye'); setTimeout(() => e.remove(), 300) }, ms) }
   event(e: Ev) {
     const c = this.c
-    if (e.k === 'goal') { audio.play('goal'); buzz('ok'); this.game.stage.fireworks(4); this.toast(L(`Hedef tamam! +${num(c.reward(e.i))}`, `Goal complete! +${num(c.reward(e.i))}`), I.star, '', 3200, 'gold') }
+    if (e.k === 'goal') { audio.play('goal'); buzz('ok'); this.game.stage.fireworks(4); this.toast(L(`${c.map.sandbox ? 'Görev' : 'Hedef'} tamam! +${num(e.n)}`, `${c.map.sandbox ? 'Task' : 'Goal'} complete! +${num(e.n)}`), I.star, '', 3200, 'gold') }
     if (e.k === 'goals') { audio.play('rank'); this.game.stage.fireworks(14); this.game.save(); setTimeout(() => modal({ title: L('Bütün hedefler tamam!', 'All goals complete!'), body: h('p', null, L('Kent hazır. Şimdi söz jüride: üç emu, üç ayrı göz ve hiç acımayan puanlar. Kenti biraz daha güzelleştirip öyle de çağırabilirsin.', 'The city is ready. Now it is up to the jury: three emus, three points of view and merciless scores. You can also polish the city a little first.')), acts: [[L('Biraz daha', 'Not yet'), 'ghost', () => {}], [L('Jüriyi çağır', 'Call the jury'), 'gold', () => this.onJury()]] }), 1400) }
     if (e.k === 'unlock') { audio.play('coin'); this.toast(L('Yeni yapı: ', 'New building: ') + t(DEF[e.id].name), null, this.pics[e.id]); this.renderDock() }
     if (e.k === 'rank') { audio.play('rank'); this.game.stage.fireworks(6); this.banner(t(RANKS[e.i].name), L('Kentin artık bir', 'Your city is now a')) }
@@ -153,7 +153,13 @@ export class Hud {
   private showPlan(plan: [number, number][], kind: 1 | 2, then?: string) { const s = this.game.stage, m = plan[plan.length >> 1]; this.hideTray(); this.setTool({ k: 'road', kind, plan, then }); s.focus(m[0] + .5, m[1] + .5, Math.min(s.dist, 22)); this.drawPlan(plan, kind) }
   private drawPlan(cells: [number, number][], kind: 1 | 2) { const c = this.c; let cost = 0, ok = true; this.game.stage.path(cells.map(([i, j]) => { const k = c.roadCost(i, j, kind); if (k < 0 || cost + Math.max(0, k) > c.money) ok = false; else cost += k; return [i, j, ok] as [number, number, boolean] })); set(this.$.bar.querySelector<HTMLElement>('.p-cost')!, num(cost)) }
   /** Uygun yer yoksa önce yolu uzatmayı önerir. */
+  /** Elektriksiz ya da susuz eve kimse taşınmaz: ev kurdurmaz, eksik yapıyı önerir. */
+  private dry(id: string) {
+    const n = starved(this.c, id); if (!n) return false; const d = DEF[n.id], power = n.k === 'power'; audio.play('bad'); buzz('warn'); if (this.tool.k !== 'none') this.setTool({ k: 'none' })
+    modal({ title: power ? L('Elektrik yetmiyor', 'Not enough power') : L('Su yetmiyor', 'Not enough water'), body: h('p', null, power ? L('Yeni eve elektrik kalmadı. Elektriksiz eve kimse taşınmaz, vergi de gelmez.', 'There is no power left for a new home. Nobody moves in without it, so there is no tax either.') : L('Yeni eve su kalmadı. Susuz eve kimse taşınmaz, vergi de gelmez.', 'There is no water left for a new home. Nobody moves in without it, so there is no tax either.')), acts: [[L('Sonra', 'Later'), 'ghost', () => {}], [`${t(d.name)} · ${num(d.cost)}`, 'gold', () => { if (d.cost > this.c.money) this.broke(d.cost); else this.begin(n.id) }]] }); return true
+  }
   begin(id: string, x = this.game.stage.tx - .5, y = this.game.stage.tz - .5) {
+    if (this.dry(id)) return
     const s = this.game.stage, z = DEF[id].size / 2, go = place(this.c, id, x, y); if (go?.k === 'road') { this.showPlan(go.cells, 1, id); return } const at = go?.at
     if (!at) { this.full.add(id); this.fullAt = this.c.t; this.toast(L('Boş yer yok. Eski bir evi yıkıp yerine kurabilirsin.', 'No free spot. You can demolish an old house and build there.'), I.info, '', 3200) }
     const [i, j] = at ?? [Math.max(1, Math.min(this.c.n - 2, Math.round(x))), Math.max(1, Math.min(this.c.n - 2, Math.round(y)))]; this.hideTray(); this.setTool({ k: 'place', id, x: i, y: j, swap: go?.k === 'swap' }); s.focus(i + z, j + z, Math.min(s.dist, 22))
@@ -164,8 +170,8 @@ export class Hud {
   private confirm() {
     const tl = this.tool; if (tl.k !== 'place') return; const c = this.c, d = DEF[tl.id], why = this.block(tl); if (why === 'money') { this.broke(d.cost); return } if (why) { audio.play('bad'); buzz('warn'); this.toast(t(REASON[why]), I.info, '', 1700); return }
     if (tl.swap) { swap(c, tl.id, tl.x, tl.y); buzz('medium'); this.game.flush(); this.setTool({ k: 'none' }); this.update(); return }
-    c.place(tl.id, tl.x, tl.y); buzz('medium'); this.game.flush(); this.update()
-    if (d.unique || c.money < d.cost) { this.setTool({ k: 'none' }); this.openCat(this.lastCat); return } const go = place(c, tl.id, tl.x, tl.y); if (go?.k !== 'site') { if (go?.k === 'road') this.showPlan(go.cells, 1, tl.id); else { this.setTool({ k: 'none' }); this.openCat(this.lastCat) } return } const [x, y] = go.at; this.tool = { k: 'place', id: tl.id, x, y }; this.game.stage.setGhost(tl.id, x, y, !c.check(tl.id, x, y)); this.barState()
+    if (this.dry(tl.id)) return; c.place(tl.id, tl.x, tl.y); buzz('medium'); this.game.flush(); this.update()
+    if (d.unique || c.money < d.cost) { this.setTool({ k: 'none' }); this.openCat(this.lastCat); return } if (this.dry(tl.id)) return; const go = place(c, tl.id, tl.x, tl.y); if (go?.k !== 'site') { if (go?.k === 'road') this.showPlan(go.cells, 1, tl.id); else { this.setTool({ k: 'none' }); this.openCat(this.lastCat) } return } const [x, y] = go.at; this.tool = { k: 'place', id: tl.id, x, y }; this.game.stage.setGhost(tl.id, x, y, !c.check(tl.id, x, y)); this.barState()
   }
   private bar() {
     const b = this.$.bar, tl = this.tool; b.innerHTML = ''; const no = btn('round.no', '', I.close, () => { audio.play('tap'); const cat = tl.k === 'place' ? DEF[tl.id].cat : tl.k === 'road' ? 'yol' : null; this.setTool({ k: 'none' }); if (cat) this.openCat(tl.k === 'place' ? this.lastCat : 'yol') }, L('Vazgeç', 'Cancel'))
@@ -215,10 +221,10 @@ export class Hud {
       const row = (ic: Icon, a: string, v: string, cl = '') => h('div.row' + (cl ? '.' + cl : ''), null, icon(I[ic]), h('span', null, a), h('b', null, v))
       if (!b.link) body.append(h('div.note.bad', null, icon(I.road), L('Belediyeye bağlı bir yola komşu değil, çalışmıyor.', 'Not connected to the town hall by road, so it is not working.')))
       if (d.cap) {
-        body.append(h('div.meter', null, h('i.ic.' + tone(b.happy), { html: face(b.happy) }), h('span', null, h('em', null, L('Memnuniyet', 'Happiness')), h('u', null, h('i.' + tone(b.happy), { style: `width:${b.happy}%` }))), h('b', null, String(Math.round(b.happy)))), h('div.duo', null, row('people', L('Oturan', 'Residents'), `${Math.round(b.pop)}/${d.cap[b.lvl]}`), row('coin', L('Vergi', 'Tax'), '+' + (b.pop * [.03, .05, .072][c.taxLvl] * (b.id === 'yali' ? 3 : 1)).toFixed(1).replace('.', settings.lang ? '.' : ','))))
+        body.append(h('div.meter', null, h('i.ic.' + tone(b.happy), { html: face(b.happy) }), h('span', null, h('em', null, L('Memnuniyet', 'Happiness')), h('u', null, h('i.' + tone(b.happy), { style: `width:${b.happy}%` }))), h('b', null, String(Math.round(b.happy)))), h('div.duo', null, row('people', L('Oturan', 'Residents'), `${Math.round(b.pop)}/${d.cap[b.lvl]}`), row('coin', L('Vergi', 'Tax'), '+' + (b.pop * [.03, .05, .072][c.taxLvl] * (d.tax ?? 1)).toFixed(1).replace('.', settings.lang ? '.' : ','))))
         body.append(h('h4', null, L('Neden böyle hissediyorlar?', 'Why do they feel this way?')), h('div.why', null, ...why.sort((a, q) => q[1] - a[1]).map(([w, v]) => h('div.w' + (v > 0 ? '.good' : '.bad'), null, icon(I[WHY_ICON[w]]), h('span', null, t(WHY[w])), h('b', null, (v > 0 ? '+' : '−') + String(Math.abs(v)).replace('.', settings.lang ? '.' : ','))))))
         if (needs) body.append(h('div.note' + (needs.length ? '' : '.good'), null, icon(I.landmark), needs.length ? h('span', null, L('Büyümesi için: ', 'To grow it needs: '), needs.map(n => n === 'mood' ? L(`memnuniyet ${c.growHappy(b)}`, `happiness ${c.growHappy(b)}`) : t(WHY[n]).toLocaleLowerCase(settings.lang ? 'en' : 'tr')).join(', ')) : L('Yakında bir kat daha yükselecek!', 'It will grow soon!')))
-        body.append(h('h4', null, L('Kat izni', 'Height permit')), h('div.seg', null, ...[0, 1, 2].map(i => h('button' + (b.max === i ? '.on' : ''), { type: 'button', disabled: i < b.lvl, onclick: () => { b.max = i; audio.play('tap'); draw() } }, d.id === 'ev' ? t(NAMES_LVL[i]) : L(`${i + 2} kat`, `${i + 2} floors`)))))
+        if (d.cap.length > 1) body.append(h('h4', null, L('Kat izni', 'Height permit')), h('div.seg', null, ...[0, 1, 2].map(i => h('button' + (b.max === i ? '.on' : ''), { type: 'button', disabled: i < b.lvl, onclick: () => { b.max = i; audio.play('tap'); draw() } }, d.id === 'ev' ? t(NAMES_LVL[i]) : L(`${i + 2} kat`, `${i + 2} floors`)))))
       } else {
         body.append(h('p.desc', null, t(d.desc))); const g = h('div.duo'); body.append(g); const near = this.game.stage.reach(b.id, b.x, b.y)
         if (d.jobs) { const fill = c.s.jobs ? Math.min(1, c.s.workers / c.s.jobs) : 0; g.append(row('work', L('Çalışan', 'Workers'), `${Math.round(d.jobs * fill)}/${d.jobs}`)); if (d.pay) g.append(row('coin', L('Gelir', 'Income'), '+' + (d.jobs * fill * d.pay * c.efficiency).toFixed(1).replace('.', settings.lang ? '.' : ','))) }

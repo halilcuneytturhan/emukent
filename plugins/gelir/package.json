@@ -2,7 +2,7 @@
   "name": "emukent-gelir",
   "version": "1.0.0",
   "private": true,
-  "description": "Emu Kent: StoreKit 2 satın alma ve Google AdMob (resmî SDK) köprüsü",
+  "description": "Emu Kent: Google AdMob (resmî SDK) köprüsü ve abonelik yönetim sayfası",
   "license": "UNLICENSED",
   "capacitor": { "ios": { "src": "ios" } }
 }

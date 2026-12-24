@@ -2,9 +2,9 @@ import { Preferences } from '@capacitor/preferences'
 import type { Save } from './sim/city'
 import { MAPS } from './sim/maps'
 export interface Settings { lang: 0 | 1; music: number; sfx: number; quality: 0 | 1 | 2; haptics: boolean; dayLock: boolean }
-export interface Progress { stars: Record<string, number>; best: Record<string, number>; badges: string[]; last: string | null; tutorial: boolean; saves: Record<string, Save>; stats: { built: number; fires: number; cards: number }; vip: boolean; vault: number; tx: string[]; ad: { day: string; n: number; at: number } }
+export interface Progress { stars: Record<string, number>; best: Record<string, number>; badges: string[]; last: string | null; tutorial: boolean; saves: Record<string, Save>; stats: { built: number; fires: number; cards: number }; vip: boolean; vault: number; tx: string[]; since: string; ad: { day: string; n: number; at: number } }
 export const settings: Settings = { lang: 0, music: .6, sfx: .8, quality: 2, haptics: true, dayLock: false }
-export const progress: Progress = { stars: {}, best: {}, badges: [], last: null, tutorial: false, saves: {}, stats: { built: 0, fires: 0, cards: 0 }, vip: false, vault: 0, tx: [], ad: { day: '', n: 0, at: 0 } }
+export const progress: Progress = { stars: {}, best: {}, badges: [], last: null, tutorial: false, saves: {}, stats: { built: 0, fires: 0, cards: 0 }, vip: false, vault: 0, tx: [], since: '', ad: { day: '', n: 0, at: 0 } }
 const read = async (k: string) => { try { const v = (await Preferences.get({ key: k })).value; return v ? JSON.parse(v) : null } catch { return null } }
 export async function loadAll() {
   const s = await read('ayarlar'), p = await read('ilerleme')

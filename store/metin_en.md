@@ -18,24 +18,22 @@ THE JURY IS MERCILESS
 Finish your goals and three emus arrive. Prof. Beton checks your budget, Yeşim your trees, Captain Nüket your traffic. They score you and they have opinions. Stars open new chapters.
 
 THE COUNCIL IS IN SESSION
-A bagel crisis? A new market? 26 cards, each one a decision, each decision with a price.
+A bagel crisis? A new market? 40 cards, each one a decision, each decision with a price.
 
 WHAT IS INSIDE
-• 6 chapters: a bay, a river valley, islands, an old harbour, a snowy plateau and the capital
-• Free play with no goals and no rush
-• More than 30 buildings, plus roads, avenues and bridges
+• 9 chapters: a bay, a river valley, islands, an old harbour, a snowy plateau, a lake, a volcano, an oasis and the capital
+• A Free City mode with tasks that never run out
+• More than 50 buildings, from farms and marinas to a castle and a space base, plus roads, avenues and bridges
 • Day and night, rain, snow, glowing windows and a sweeping lighthouse
 • Traffic, pollution and service maps
-• 18 badges and a photo mode without the interface
+• 28 badges and a photo mode without the interface
 • An adviser that suggests what to build next
 • English and Turkish
 
 No account needed and playable offline. The game is free, with ads and optional purchases.
 
 MAYOR MEMBERSHIP (optional subscription)
-• No ads anywhere in the game
-• Bonus gold without watching ads
-• Double gold while you are away
+• No ads between chapters
 
 Options: Monthly and Yearly. The yearly plan has a 3-day free trial for new subscribers. Payment is charged to your Apple account when you confirm the purchase. The subscription renews automatically for the same period and price unless cancelled at least 24 hours before the current period ends. You can manage and cancel it in your App Store account settings.
 

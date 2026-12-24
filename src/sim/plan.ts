@@ -68,9 +68,17 @@ export function swap(c: City, id: string, x: number, y: number) {
 }
 /** Boş arazi oranı (0-1) */
 export function freeLand(c: City) { let free = 0, land = 0; for (let k = 0; k < c.land.length; k++) if (c.land[k] !== SEA && c.land[k] !== ROCK) { land++; if (!c.occ[k] && !c.road[k]) free++ } return land ? free / land : 0 }
+/** Hizmeti bekleyen ev var ama bu yer hiçbirine ulaşmıyor mu? */
+function idle(c: City, id: string, [x, y]: P) {
+  const d = DEF[id]; if (!d.cover) return false; const z = d.size - 1; let wait = false
+  for (const h of c.list) if (DEF[h.id].cap) for (const [f, r] of Object.entries(d.cover) as [Field, number][]) if (!c.field[f][c.i(h.x, h.y)]) { wait = true; if (Math.hypot(Math.max(x - h.x, 0, h.x - x - z), Math.max(y - h.y, 0, h.y - y - z)) <= r) return false }
+  return wait
+}
 /** Bir öneriyi hayata geçirmenin en iyi yolu: boş yer, yol uzatma ya da küçük bir evin yeri. */
 export function place(c: City, id: string, x: number, y: number): { k: 'site' | 'swap'; at: P } | { k: 'road'; cells: P[] } | null {
-  const at = site(c, id, x, y); if (at) return { k: 'site', at }
+  const at = site(c, id, x, y); if (at && !idle(c, id, at)) return { k: 'site', at }
+  // boş yer hizmeti bekleyen kimseye ulaşmıyor: küçük bir evin yeri daha çok işe yarar
+  if (at) { const sw = swapSite(c, id, x, y); return sw && !idle(c, id, sw) ? { k: 'swap', at: sw } : { k: 'site', at } }
   const tight = freeLand(c) < .4, sw = tight ? swapSite(c, id, x, y) : null; if (sw) return { k: 'swap', at: sw }
   const cells = roadPlan(c, id, x, y); if (cells) return { k: 'road', cells }
   const s2 = tight ? null : swapSite(c, id, x, y); return s2 ? { k: 'swap', at: s2 } : null

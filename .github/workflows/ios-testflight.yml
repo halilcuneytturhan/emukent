@@ -14,6 +14,7 @@
 #   ASC_KEY_P8      .p8 dosyasının içeriğinin TAMAMI
 #                   (anahtar rolü: Admin — bulut imzalama için)
 #   APPLE_TEAM_ID   developer.apple.com → Membership → Team ID
+#   REVENUECAT_IOS_KEY      RevenueCat → Emu Kent iOS herkese açık anahtarı (appl_…)
 #   ADMOB_APP_ID_IOS        AdMob'da Emu Kent'in uygulama kimliği (ca-app-pub-…~…)
 #   ADMOB_REWARDED_IOS      Ödüllü reklam birimi (ca-app-pub-…/…)
 #   ADMOB_INTERSTITIAL_IOS  Geçiş reklamı birimi (ca-app-pub-…/…)
@@ -62,17 +63,22 @@ jobs:
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          REVENUECAT_IOS_KEY: ${{ secrets.REVENUECAT_IOS_KEY }}
           ADMOB_APP_ID_IOS: ${{ secrets.ADMOB_APP_ID_IOS }}
           ADMOB_REWARDED_IOS: ${{ secrets.ADMOB_REWARDED_IOS }}
           ADMOB_INTERSTITIAL_IOS: ${{ secrets.ADMOB_INTERSTITIAL_IOS }}
         run: |
           missing=0
-          for name in ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8 APPLE_TEAM_ID ADMOB_APP_ID_IOS ADMOB_REWARDED_IOS ADMOB_INTERSTITIAL_IOS; do
+          for name in ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8 APPLE_TEAM_ID REVENUECAT_IOS_KEY ADMOB_APP_ID_IOS ADMOB_REWARDED_IOS ADMOB_INTERSTITIAL_IOS; do
             if [ -z "$(printenv "$name")" ]; then
               echo "::error::Eksik secret: $name"
               missing=1
             fi
           done
+          case "$REVENUECAT_IOS_KEY" in
+            *appl_*) ;;
+            *) echo "::error::REVENUECAT_IOS_KEY hatalı (appl_ ile başlamalı, sk_ ya da test_ değil)"; missing=1 ;;
+          esac
           # Test kimliğiyle yayına çıkılmaz.
           for name in ADMOB_APP_ID_IOS ADMOB_REWARDED_IOS ADMOB_INTERSTITIAL_IOS; do
             case "$(printenv "$name")" in
@@ -120,11 +126,13 @@ jobs:
         run: |
           export VITE_ADMOB_REWARDED=$(printf '%s' "$RAW_REW" | LC_ALL=C tr -cd 'a-z0-9~/-')
           export VITE_ADMOB_INTERSTITIAL=$(printf '%s' "$RAW_INT" | LC_ALL=C tr -cd 'a-z0-9~/-')
+          export VITE_REVENUECAT_IOS_KEY=$(printf '%s' "$RAW_RC" | LC_ALL=C tr -cd 'A-Za-z0-9_')
           npm run build
           npx cap sync ios
           APP_ID=$(printf '%s' "$RAW_APP" | LC_ALL=C tr -cd 'a-z0-9~/-')
           /usr/libexec/PlistBuddy -c "Set :GADApplicationIdentifier $APP_ID" ios/App/App/Info.plist
         env:
+          RAW_RC: ${{ secrets.REVENUECAT_IOS_KEY }}
           RAW_APP: ${{ secrets.ADMOB_APP_ID_IOS }}
           RAW_REW: ${{ secrets.ADMOB_REWARDED_IOS }}
           RAW_INT: ${{ secrets.ADMOB_INTERSTITIAL_IOS }}

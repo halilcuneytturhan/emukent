@@ -12,7 +12,7 @@ export function step(c: City) {
   const best = (id: string, score: (x: number, y: number) => number) => {
     let b = -1e9, at = -1
     const z = DEF[id].size
-    for (const i of free) { const x = i % n, y = (i / n) | 0; let bad = false; for (let q = 0; q < z * z; q++) if (line(x + q % z, y + ((q / z) | 0))) bad = true
+    for (const i of free) { const x = i % n, y = (i / n) | 0; let bad = false; for (let q = 0; q < z * z; q++) if (!DEF[id].coast && line(x + q % z, y + ((q / z) | 0))) bad = true
       if (bad || c.check(id, x, y)) continue; const v = score(x, y); if (v > b) { b = v; at = i } }
     return at < 0 ? false : !!c.place(id, at % n, (at / n) | 0)
   }

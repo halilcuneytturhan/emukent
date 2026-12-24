@@ -4,7 +4,22 @@
 
 Yapıldı: paket kimliği, App Store Connect kaydı (Apple ID 6851770191), iki abonelik ve deneme, üç altın paketi, AdMob uygulaması, iki reklam birimi, Avrupa mesajı ve üç `ADMOB_*` secret'ı, GitHub Pages, Türkçe ve İngilizce mağaza sayfası, 28 afiş, kategori, yaş sınırı (4+), ücretsiz fiyat, 174 ülke (Çin anakarası kapalı: ayrı belge istiyor), inceleme notu, App Privacy cevapları.
 
-Kaldı: App Privacy'de **Publish**, dört Apple secret'ı, inceleme iletişim bilgisi (ad, telefon, e-posta), `main`'e birleştirme ve ardından Pages kaynağını `main` / `docs` yapmak (şu an `abonelik` / `docs`; dal bundan önce silinirse gizlilik sayfası kapanır), TestFlight denemesi, gerçek iPhone ekran kaydı, gönderim.
+Pages `main` / `docs`'tan yayında. Satın alma RevenueCat'e geçti (kod hazır).
+
+RevenueCat projesi (`3ab8442e`), uygulaması, `baskan` hakkı ve ürünleri açıldı; App Privacy'ye Purchase History eklendi. İnceleme notundaki RevenueCat eki, iletişim bilgisi girilmeden kaydolmuyor.
+
+Oyun büyüdü (24 Aralık 2026): haritalar 1,5 kat, 9 bölüm, 53 yapı, 40 meclis kartı, 28 rozet, Serbest Kent'te bitmeyen görevler, sürüklenen ve dönen kamera. Elektrik ya da su yetmiyorsa ev kurulmaz. Üyeliğin tek hakkı bölüm arası reklamın çıkmaması; destek altını herkese reklamla gelir, çevrimdışı gelir katlanmaz.
+
+Denenmedi: iPhone'da yeni haritaların akıcılığı (tarayıcıda dolu kent yaklaşık 750 bin üçgen; ağırsa `world.ts` içinde orman ağaçlarını azalt), RevenueCat ile gerçek satın alma.
+
+Kaldı, kodda ve App Store Connect'te:
+- Afişler ve inceleme görselleri eski oyunu gösteriyor. `dev/afis.html` içindeki "6 bölüm" ve "26 kart" yazılarını, `dev/gorsel.mjs` içindeki kamera yerlerini (eski harita boyuna göre) güncelle, sonra `store/ekran` ve `store/inceleme` görsellerini yeniden üret.
+- App Store Connect'te açıklama, iki aboneliğin açıklaması, inceleme notu ve görseller eski. Doğru metinler bu dosyada, `metin_tr.md` ve `metin_en.md` içinde.
+- Üyelik fiyatı: tek hak kaldığı için ₺49,99 yüksek duruyor. Kullanıcı oyunu oynayınca karar verecek; değişirse `src/gelir.ts` içindeki örnek fiyatlar da değişir.
+
+Kaldı, kullanıcıda: `REVENUECAT_IOS_KEY` ve dört Apple secret'ı, inceleme iletişim bilgisi (ad, telefon, e-posta), App Privacy'de **Publish**, TestFlight denemesi, gerçek iPhone ekran kaydı, gönderim.
+
+Sıradaki adım: kullanıcı oyunu onaylayıp fiyatı söyleyince afişleri ve App Store Connect'i yenile; beş secret girilince `ios-testflight.yml` çalıştırılır.
 
 ## Adımlar
 
@@ -14,7 +29,7 @@ Baştan kurmak ya da kontrol etmek gerekirse sırayla:
 2. **Uygulama kaydı:** App Store Connect → Apps → + → New App. Ad `Emu Kent`, dil Türkçe, paket kimliği yukarıdaki, SKU `emukent`.
 3. **Secret'lar:** GitHub'da bu depo → Settings → Secrets and variables → Actions:
    `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8`, `APPLE_TEAM_ID` (EmuAstro ile aynı Apple hesabıysa aynı değerler geçerlidir)
-   ve aşağıdaki üç AdMob kimliği.
+   RevenueCat'in herkese açık anahtarı (`REVENUECAT_IOS_KEY`, `appl_` ile başlar) ve aşağıdaki üç AdMob kimliği.
 
    **AdMob** (admob.google.com → Uygulamalar → Uygulama ekle → iOS, Emu Kent):
    - uygulama kimliği → `ADMOB_APP_ID_IOS`
@@ -26,12 +41,18 @@ Baştan kurmak ya da kontrol etmek gerekirse sırayla:
 
    | Ürün kimliği | Süre | Seviye | Görünen ad TR / EN | Açıklama TR / EN | Fiyat |
    |---|---|---|---|---|---|
-   | `com.emukent.app.baskan.yillik` | 1 Year | 1 | Başkan Yıllık / Mayor Yearly | Reklamsız oyun, iki kat bekleme altını / No ads, double gold while away | ₺449,99 |
-   | `com.emukent.app.baskan.aylik` | 1 Month | 1 | Başkan Aylık / Mayor Monthly | Reklamsız oyun, iki kat bekleme altını / No ads, double gold while away | ₺49,99 |
+   | `com.emukent.app.baskan.yillik` | 1 Year | 1 | Başkan Yıllık / Mayor Yearly | Bölüm aralarında reklam çıkmaz / No ads between chapters | ₺449,99 |
+   | `com.emukent.app.baskan.aylik` | 1 Month | 1 | Başkan Aylık / Mayor Monthly | Bölüm aralarında reklam çıkmaz / No ads between chapters | ₺49,99 |
 
    - Yıllık plana deneme: Subscription Prices → + → Introductory Offer → Free → 3 Days, bütün ülkeler. Oyun denemeyi yalnız hakkı olana gösterir; eklemezsen hiç göstermez (o zaman mağaza açıklamasındaki deneme cümlesini de sil).
    - İki abonelik için de inceleme görseli gerekir: Mağaza ekranının görüntüsü, 1 MB altında JPG (büyük PNG "Processing"te takılıyor).
-   - RevenueCat gerekmez: hesap ve sunucu olmadığı için üyelik doğrudan StoreKit 2'den okunur.
+
+   **RevenueCat** (EmuTamir ile aynı düzen):
+   - Yeni proje `Emu Kent` → App Store uygulaması, Bundle ID `com.emukent.app`; In-App Purchase Key (`.p8`) ve App Store Connect API anahtarı yüklenir.
+   - Products: iki abonelik ve üç altın paketi (aşağıdaki kimlikler).
+   - Entitlement kimliği **`baskan`**; yalnız iki abonelik bağlanır, altın paketleri bağlanmaz.
+   - Offering gerekmez: oyun ürünleri kimlikleriyle ister.
+   - `appl_` ile başlayan anahtar → GitHub secret `REVENUECAT_IOS_KEY`.
 
    **Altın paketleri** (App Store Connect → Emu Kent → In-App Purchases). Paid Apps sözleşmesi, banka ve vergi ortak hesapta zaten tamam.
 
@@ -47,12 +68,12 @@ Baştan kurmak ya da kontrol etmek gerekirse sırayla:
    - Gizlilik: `https://halilcuneytturhan.github.io/emukent/privacy.html`
    - Destek: `https://halilcuneytturhan.github.io/emukent/`
 6. **Mağaza sayfası:** metinler `store/metin_tr.md` ve `store/metin_en.md` (sondaki Kullanım Koşulları ve gizlilik bağlantılarını silme; EmuAstro 1.2 bu yüzden 3.1.2'den döndü); görseller `store/ekran/tr` ve `store/ekran/en` (6.9 inç, 1320 × 2868), aynı afişlerin 6.3 inç kopyaları `tr-6.3` ve `en-6.3` (1206 × 2622, zorunlu boy). Hepsi Media Manager'dan yüklenir; yükleme sırasında sayfa donabilir, yenileyince görseller oradadır.
-7. **App Privacy:** "Yes, we collect data" (Google AdMob yüzünden). İşaretle: Coarse Location, Device ID, Product Interaction, Advertising Data, Crash Data, Performance Data, Other Diagnostic Data. Amaç: Third-Party Advertising ve Analytics. Kimliğe bağlı: hayır. Takip (tracking): hayır.
+7. **App Privacy:** "Yes, we collect data". RevenueCat için: Purchase History (amaç: App Functionality). Google AdMob için: Coarse Location, Device ID, Product Interaction, Advertising Data, Crash Data, Performance Data, Other Diagnostic Data. Amaç: Third-Party Advertising ve Analytics. Hepsi için kimliğe bağlı: hayır. Takip (tracking): hayır.
 8. **Kategori:** Oyunlar → Simülasyon, ikinci: Strateji. **Yaş sınırı:** anketi doldur; oyunda şiddet, kumar, sohbet ya da web erişimi yok; reklam **var**.
 9. **Şifreleme sorusu:** projede yanıtlı (`ITSAppUsesNonExemptEncryption = false`).
 10. **İnceleme notu:** aşağıdaki metni yapıştır; ek olarak gerçek iPhone'da çekilmiş ekran kaydı yükle (açılış, bir tur oyun, Mağaza, Sandbox ile üyelik satın alma). Kayıt yoksa Apple ilk gönderimi 2.1 ile geri çeviriyor.
 
-> Emu Kent is a single-player city builder for casual players who enjoy calm strategy games; it also works offline. No account or sign-in is needed. The Shop (third button at the bottom, or on the main menu) has the auto-renewable Mayor Membership (monthly and yearly: no ads, bonus gold without ads, double offline gold), three consumable gold packs, Restore Purchases, Manage Subscription, Terms of Use and Privacy Policy. The game can be finished without buying anything. Ads are non-personalised Google AdMob ads; no tracking is used. The first chapter has a short tutorial; "Free play" on the main menu opens every building immediately. All progress is stored on the device. External services: Google AdMob and Apple StoreKit only. The app works the same in every region, has no user-generated content and is not in a regulated industry.
+> Emu Kent is a single-player city builder for casual players who enjoy calm strategy games; it also works offline. No account or sign-in is needed. The Shop (third button at the bottom, or on the main menu) has the auto-renewable Mayor Membership (monthly and yearly: no ads between chapters), three consumable gold packs, Restore Purchases, Manage Subscription, Terms of Use and Privacy Policy. The game can be finished without buying anything. Ads are non-personalised Google AdMob ads; no tracking is used. The first chapter has a short tutorial; "Free play" on the main menu opens every building immediately. All progress is stored on the device. External services: Google AdMob (ads), RevenueCat (purchase validation) and Apple StoreKit only. The app works the same in every region, has no user-generated content and is not in a regulated industry.
 
 Göndermeden önce TestFlight'ta Mağaza'yı dene: fiyatlar geliyor mu, deneme yazısı doğru mu, satın alma, geri yükleme ve "Aboneliği yönet" çalışıyor mu. TestFlight'ta ücret alınmaz.
 

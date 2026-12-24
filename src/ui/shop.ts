@@ -21,13 +21,13 @@ async function purchase(id: string, after: () => void) {
 export function shop(inCity: boolean, onClose?: () => void) {
   const body = h('div.shop'); let timer = 0, plan = gelir.YEAR
   const support = () => {
-    const wait = gelir.supportWait(), n = gelir.supportGold(), b = btn('gold.sm', wait === Infinity ? L('Yarın yine', 'Tomorrow') : wait ? `${Math.floor(wait / 60)}:${String(wait % 60).padStart(2, '0')}` : progress.vip ? L('Al', 'Take') : L('İzle', 'Watch'), wait || progress.vip ? null : I.play, async () => {
+    const wait = gelir.supportWait(), n = gelir.supportGold(), b = btn('gold.sm', wait === Infinity ? L('Yarın yine', 'Tomorrow') : wait ? `${Math.floor(wait / 60)}:${String(wait % 60).padStart(2, '0')}` : L('İzle', 'Watch'), wait ? null : I.play, async () => {
       if (gelir.supportWait()) return; b.classList.add('off'); const got = await gelir.support(); if (got) audio.play('coin'); else info(L('Reklam gelmedi', 'No ad right now'), L('Şu an gösterilecek reklam yok ya da yarıda kapandı. Biraz sonra yeniden dene.', 'There is no ad to show, or it was closed early. Try again shortly.')); draw()
     }); if (wait) b.classList.add('off')
-    return h('div.srow2.free', null, icon(I.coin), h('div', null, h('b', null, `+${num(n)} ${L('altın', 'gold')}`), h('small', null, progress.vip ? L('Başkana özel, reklamsız', 'Mayor\'s bonus, no ad') : L('Kısa bir reklam izle', 'Watch a short ad'))), b)
+    return h('div.srow2.free', null, icon(I.coin), h('div', null, h('b', null, `+${num(n)} ${L('altın', 'gold')}`), h('small', null, L('Kısa bir reklam izle', 'Watch a short ad'))), b)
   }
   const membership = () => {
-    const perks = h('ul', null, h('li', null, L('Oyunda hiç reklam çıkmaz', 'No ads anywhere in the game')), h('li', null, L('Destek altını reklam izlemeden gelir', 'Bonus gold without watching ads')), h('li', null, L('Sen yokken biriken altın iki katı', 'Double gold while you are away')))
+    const perks = h('ul', null, h('li', null, L('Bölüm aralarında reklam çıkmaz', 'No ads between chapters')))
     const head = h('h4', null, icon(I.star), L('Başkan Üyeliği', 'Mayor Membership'))
     if (progress.vip) return h('div.vip', null, head, perks, h('div.owned', null, icon(I.check), L('Üyeliğin sürüyor', 'You are a member')), btn('link', L('Aboneliği yönet', 'Manage subscription'), null, () => void gelir.manage().then(draw)))
     if (!gelir.items[plan]) plan = gelir.SUBS.find(id => gelir.items[id])!
@@ -53,5 +53,5 @@ export function shop(inCity: boolean, onClose?: () => void) {
 /** Altın yetmediğinde */
 export function poor(need: number, openShop: () => void) {
   const ad = gelir.canReward() && !gelir.supportWait(), n = ad ? gelir.supportGold() : 0
-  modal({ title: L('Altın yetmiyor', 'Not enough gold'), body: h('p', null, L(`${num(Math.ceil(need))} altın daha lazım. Biraz bekleyebilir ya da kasayı şimdi doldurabilirsin.`, `You need ${num(Math.ceil(need))} more. Wait a little, or fill the treasury now.`)), acts: [[L('Beklerim', 'I\'ll wait'), 'ghost', () => {}], ad ? [progress.vip ? `+${num(n)}` : L(`İzle +${num(n)}`, `Watch +${num(n)}`), 'gold', () => void gelir.support().then(g => { if (g) audio.play('coin'); else openShop() })] : [L('Mağaza', 'Shop'), 'gold', openShop]] })
+  modal({ title: L('Altın yetmiyor', 'Not enough gold'), body: h('p', null, L(`${num(Math.ceil(need))} altın daha lazım. Biraz bekleyebilir ya da kasayı şimdi doldurabilirsin.`, `You need ${num(Math.ceil(need))} more. Wait a little, or fill the treasury now.`)), acts: [[L('Beklerim', 'I\'ll wait'), 'ghost', () => {}], ad ? [L(`İzle +${num(n)}`, `Watch +${num(n)}`), 'gold', () => void gelir.support().then(g => { if (g) audio.play('coin'); else openShop() })] : [L('Mağaza', 'Shop'), 'gold', openShop]] })
 }

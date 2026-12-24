@@ -15,7 +15,7 @@ export const THEMES: Record<MapDef['theme'], Theme> = {
   kis: { grass: 0xe9f1f5, grass2: 0xdde9f0, forest: 0xd3e2e9, sand: 0xe3e1d6, rock: 0x8d97a1, shallow: 0xa8e2e6, mid: 0x4aa3bb, deep: 0x1f6384, trees: ['agac2', 'agac2', 'agac2'], flowers: [0xffffff, 0xcfe6f5, 0xffffff], snow: 1 },
   bahar: { grass: 0x9bd46c, grass2: 0x89c85e, forest: 0x79b856, sand: 0xf5e2b8, rock: 0xa39f97, shallow: 0x8be6dc, mid: 0x3cb4c6, deep: 0x1c79a0, trees: ['kiraz', 'agac0', 'kiraz'], flowers: [0xf4aebf, 0xffffff, 0xf6cf5a], snow: 0 },
 }
-const PAD = 7, RES = 4
+const PAD = 7, RES = 4, CRATER = 1.7, LAVA_Y = 3.35
 const sm = (t: number) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t) }
 
 /** Arazi, deniz, orman ve kır bitkileri */
@@ -30,6 +30,7 @@ export class World {
     for (let h = 0; h < q.length; h++) for (const j of city.near(q[h])) if (dist[j] < 0) { dist[j] = dist[q[h]] + 1; q.push(j) }
     for (let i = 0; i < k; i++) this.deep[i] = Math.min(1.6, Math.max(0, dist[i] - 1) * .4)
     this.buildGround(); this.buildWater(); this.refresh()
+    const v = city.map.crater; if (v) { const l = new THREE.Mesh(new THREE.CircleGeometry(CRATER, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xff7a2a })); l.position.set(v[0], LAVA_Y, v[1]); this.group.add(l) }
   }
   private bi(a: Float32Array, x: number, z: number, out: number) {
     const n = this.n, u = x - .5, v = z - .5, i = Math.floor(u), j = Math.floor(v), f = u - i, g = v - j
@@ -39,7 +40,9 @@ export class World {
   height(x: number, z: number) {
     const m = this.bi(this.land, x, z, 0)
     if (m < .5) return -1.1 * (1 - sm(m / .5)) - this.bi(this.deep, x, z, 1.6)
-    const r = (this.bi(this.rock, x, z, 0) - .5) / .5; return r > 0 ? Math.pow(r, 1.35) * (.3 + this.noise(x * 1.9, z * 1.9, 2.4) * 1.9) : 0
+    const r = (this.bi(this.rock, x, z, 0) - .5) / .5, v = this.city.map.crater
+    if (v && r > 0) { const cone = (d: number) => 5.6 * Math.pow(Math.max(0, 1 - d / 9.4), 1.3), d = Math.hypot(x - v[0], z - v[1]); return sm(r * 1.3) * (d < CRATER ? LAVA_Y - .5 + (cone(CRATER) - LAVA_Y + .5) * sm(Math.pow(d / CRATER, 2.2)) : cone(d) + this.noise(x * 1.6, z * 1.6, 2.4) * .55 * Math.min(1, (d - CRATER) / 1.5)) }
+    return r > 0 ? Math.pow(r, 1.35) * (.3 + this.noise(x * 1.9, z * 1.9, 2.4) * 1.9) : 0
   }
   isLand(x: number, z: number) { return this.bi(this.land, x, z, 0) > .15 }
   private buildGround() {
@@ -69,13 +72,15 @@ export class World {
   private paint() {
     const P = this.ground.geometry.attributes.position, N = this.ground.geometry.attributes.normal, C = this.ground.geometry.attributes.color as THREE.BufferAttribute, t = this.theme
     const k = (c: number) => new THREE.Color(c), g1 = k(t.grass), g2 = k(t.grass2), fo = k(t.forest), sa = k(t.sand), ro = k(t.rock), ro2 = k(t.rock).multiplyScalar(.72), sn = k(0xf6fafc), un = k(t.sand).lerp(k(t.mid), .35), c = new THREE.Color()
+    const v = this.city.map.crater, ash = k(0x7d6a5f), ash2 = k(0x4a3d39), hot = k(0xb5452a)
     const forest = new Float32Array(this.n * this.n); this.city.land.forEach((l, i) => { forest[i] = +(l === FOREST) })
     for (let i = 0; i < P.count; i++) {
       const x = P.getX(i), y = P.getY(i), z = P.getZ(i), m = this.bi(this.land, x, z, 0)
       if (m < .5) c.copy(sa).lerp(un, sm(-y / .5))
       else {
         c.copy(g1).lerp(g2, this.noise(x + 30, z, 4)); c.lerp(fo, sm(this.bi(forest, x, z, 0) * 1.3)); c.lerp(sa, sm((this.bi(this.sand, x, z, 1) * 1.15 + (1 - m) * .9 - .25) * 1.5))
-        if (y > .04) { const s = N.getY(i); c.lerp(c.clone().copy(ro).lerp(ro2, sm((.8 - s) * 2.4)), sm(y * 5)); c.lerp(sn, sm((y - (t.snow ? .3 : 1.05)) * 3) * sm((s - .35) * 3)) }
+        if (y > .04 && v) { const d = Math.hypot(x - v[0], z - v[1]), s = N.getY(i); c.lerp(ash.clone().lerp(ash2, sm((.85 - s) * 2 + this.noise(x * 2, z * 2, 1.5) * .5)), sm(y * 2.2)); if (d < CRATER + .5) c.lerp(hot, sm((CRATER + .5 - d) * .9)) }
+        else if (y > .04) { const s = N.getY(i); c.lerp(c.clone().copy(ro).lerp(ro2, sm((.8 - s) * 2.4)), sm(y * 5)); c.lerp(sn, sm((y - (t.snow ? .3 : 1.05)) * 3) * sm((s - .35) * 3)) }
       }
       C.setXYZ(i, c.r, c.g, c.b)
     }
@@ -122,13 +127,14 @@ export class World {
   refresh() {
     const c = this.city, n = this.n, key = c.land.join(''); if (key !== this.landKey) { this.landKey = key; this.paint() }
     const put = new Map<string, number[]>(), add = (k: string, x: number, z: number, y: number, s: number, r: number, t = 0xffffff) => { let a = put.get(k); if (!a) put.set(k, a = []); a.push(x, y, z, s, r, t) }
+    const few = n > 36 ? 3 : 4 // büyük haritada orman karosu başına bir ağaç eksik, biraz daha iri
     for (let i = 0; i < n * n; i++) {
       const x = i % n, y = (i / n) | 0, l = c.land[i]; if (c.occ[i] || c.road[i] || l === SEA) continue
       let sd = (i * 2654435761 + c.map.seed * 97) >>> 0; const r = () => { sd = (Math.imul(sd, 1664525) + 1013904223) >>> 0; return sd / 4294967296 }; r()
-      if (l === FOREST) for (let k = 0; k < 4; k++) { const px = x + .25 + (k % 2) * .5 + (r() - .5) * .3, pz = y + .25 + (k >> 1) * .5 + (r() - .5) * .3; add(this.theme.trees[(r() * 3) | 0], px, pz, 0, .85 + r() * .55, r() * 6) }
+      if (l === FOREST) for (let k = 0; k < few; k++) { const px = x + .25 + (k % 2) * .5 + (r() - .5) * .3, pz = y + .25 + (k >> 1) * .5 + (r() - .5) * .3; add(this.theme.trees[(r() * 3) | 0], px, pz, 0, (few < 4 ? 1 : .85) + r() * .55, r() * 6) }
       else if (l === GRASS) { if (r() < .3) add('ot', x + r(), y + r(), 0, .9 + r() * .7, r() * 6); if (r() < .16) add('cicek', x + .2 + r() * .6, y + .2 + r() * .6, 0, .9 + r() * .5, r() * 6, this.theme.flowers[(r() * 3) | 0]); if (r() < .045) add(this.theme.trees[(r() * 3) | 0], x + .3 + r() * .4, y + .3 + r() * .4, 0, .8 + r() * .5, r() * 6); if (r() < .03) add('kaya', x + .5, y + .5, 0, .6 + r() * .6, r() * 6) }
       else if (l === SAND) { if (r() < .22) add('kabuk', x + .2 + r() * .6, y + .2 + r() * .6, 0, 1 + r() * .5, r() * 6); if (c.map.theme === 'tropik' && r() < .16) add('palmiye', x + .5, y + .5, 0, .9 + r() * .4, r() * 6); if (r() < .06) add('kaya', x + r(), y + r(), -.02, .6 + r() * .8, r() * 6) }
-      else if (l === ROCK && r() < .4) { const px = x + r(), pz = y + r(); if (this.height(px, pz) < 1.4) add(c.map.theme === 'kis' || r() < .5 ? 'agac2' : 'kaya', px, pz, this.height(px, pz) - .05, .7 + r() * .4, r() * 6) }
+      else if (l === ROCK && r() < .4) { const px = x + r(), pz = y + r(); if (this.height(px, pz) < (c.map.crater ? 1 : 1.4)) add(c.map.theme === 'kis' || r() < .5 ? 'agac2' : 'kaya', px, pz, this.height(px, pz) - .05, .7 + r() * .4, r() * 6) }
     }
     this.plants.begin(); const C = new THREE.Color()
     for (const [k, a] of put) { const b = this.plants.get(k); for (let i = 0; i < a.length; i += 6) b.push(a[i], a[i + 1], a[i + 2], a[i + 4], a[i + 3], C.set(a[i + 5])) }

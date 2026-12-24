@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<!-- UserDefaults yalnız oyun kaydı içindir (@capacitor/preferences). Oyun kendisi veri toplamaz;
+<!-- UserDefaults yalnız oyun kaydı içindir (@capacitor/preferences). App Store Connect'teki "App Privacy" ile aynı kalmalı;
      reklam SDK'sının topladıkları Google'ın kendi bildirimindedir (GoogleMobileAds.framework). -->
 <plist version="1.0">
 <dict>
@@ -9,7 +9,21 @@
 	<key>NSPrivacyTrackingDomains</key>
 	<array/>
 	<key>NSPrivacyCollectedDataTypes</key>
-	<array/>
+	<array>
+		<!-- Satın alma doğrulaması (RevenueCat, anonim kimlik). -->
+		<dict>
+			<key>NSPrivacyCollectedDataType</key>
+			<string>NSPrivacyCollectedDataTypePurchaseHistory</string>
+			<key>NSPrivacyCollectedDataTypeLinked</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypeTracking</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypePurposes</key>
+			<array>
+				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+			</array>
+		</dict>
+	</array>
 	<key>NSPrivacyAccessedAPITypes</key>
 	<array>
 		<dict>

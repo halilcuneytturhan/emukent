@@ -20,6 +20,7 @@
     "@capacitor/preferences": "^9.0.3",
     "@capacitor/splash-screen": "^9.0.3",
     "@capacitor/status-bar": "^9.0.3",
+    "@revenuecat/purchases-capacitor": "^15.5.1",
     "emukent-gelir": "file:plugins/gelir",
     "three": "^0.188.0"
   },

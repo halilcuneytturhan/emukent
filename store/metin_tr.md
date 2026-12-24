@@ -18,24 +18,22 @@ JÜRİ ACIMASIZ
 Hedeflerin bitince üç emu gelir: Prof. Beton bütçene, Yeşim ağaçlarına, Kaptan Nüket trafiğine bakar. Puanları kırarlar, laf da ederler. Yıldızlar yeni bölümler açar.
 
 MECLİS TOPLANDI
-Simit krizi mi, pazar yeri mi? 26 kartın her biri bir karar, her kararın bir bedeli var.
+Simit krizi mi, pazar yeri mi? 40 kartın her biri bir karar, her kararın bir bedeli var.
 
 NELER VAR?
-• 6 bölüm: koy, ırmaklı vadi, adalar, eski liman, karlı yayla ve başkent
-• Hedefsiz, acelesiz serbest mod
-• 30'dan fazla yapı; yollar, bulvarlar ve köprüler
+• 9 bölüm: koy, ırmaklı vadi, adalar, eski liman, karlı yayla, göl, yanardağ, vaha ve başkent
+• Görevleri hiç bitmeyen Serbest Kent
+• 50'den fazla yapı: çiftlik, marina, metro, kale, hatta uzay üssü; yollar, bulvarlar ve köprüler
 • Gece ve gündüz, yağmur, kar, yanan pencereler, dönen fener ışığı
 • Trafik, kirlilik ve hizmet haritaları
-• 18 rozet ve arayüzsüz fotoğraf modu
+• 28 rozet ve arayüzsüz fotoğraf modu
 • Ne kuracağını bilemezsen öneri veren danışman
 • Türkçe ve İngilizce
 
 Hesap gerekmez, internetsiz de oynanır. Oyun ücretsizdir; reklam ve isteğe bağlı satın alma içerir.
 
 BAŞKAN ÜYELİĞİ (isteğe bağlı abonelik)
-• Oyunda hiç reklam çıkmaz
-• Destek altını reklam izlemeden gelir
-• Sen yokken biriken altın iki katı
+• Bölüm aralarında reklam çıkmaz
 
 Seçenekler: Aylık ve Yıllık. Yıllık planda yeni aboneler için 3 gün ücretsiz deneme vardır. Ödeme, satın almayı onayladığında Apple hesabından alınır. Abonelik, dönem bitmeden en az 24 saat önce iptal edilmezse aynı süre ve ücretle kendiliğinden yenilenir. Aboneliğini App Store hesap ayarlarından yönetebilir ve iptal edebilirsin.
 
