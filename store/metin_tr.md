@@ -30,7 +30,17 @@ NELER VAR?
 • Ne kuracağını bilemezsen öneri veren danışman
 • Türkçe ve İngilizce
 
-Hesap gerekmez, internetsiz de oynanır. Oyun ücretsizdir; reklam ve isteğe bağlı satın alma içerir. Başkan Paketi bölüm arası reklamları kaldırır.
+Hesap gerekmez, internetsiz de oynanır. Oyun ücretsizdir; reklam ve isteğe bağlı satın alma içerir.
+
+BAŞKAN ÜYELİĞİ (isteğe bağlı abonelik)
+• Oyunda hiç reklam çıkmaz
+• Destek altını reklam izlemeden gelir
+• Sen yokken biriken altın iki katı
+
+Seçenekler: Aylık ve Yıllık. Yıllık planda yeni aboneler için 3 gün ücretsiz deneme vardır. Ödeme, satın almayı onayladığında Apple hesabından alınır. Abonelik, dönem bitmeden en az 24 saat önce iptal edilmezse aynı süre ve ücretle kendiliğinden yenilenir. Aboneliğini App Store hesap ayarlarından yönetebilir ve iptal edebilirsin.
+
+Kullanım Koşulları (EULA): https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
+Gizlilik Politikası: https://halilcuneytturhan.github.io/emukent/privacy.html
 
 ## Yenilikler (1.0)
 

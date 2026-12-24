@@ -39,13 +39,13 @@ export function chapters(open: (id: string, fresh: boolean) => void) {
 export function badges() { sheet({ title: L('Rozetler', 'Badges') + ` ${progress.badges.length}/${BADGES.length}`, body: h('div.badges', null, ...BADGES.map(b => { const on = progress.badges.includes(b.id); return h('div.badge' + (on ? '.on' : ''), null, icon(I[on ? b.ic : 'lock']), h('b', null, t(b.name)), h('small', null, t(b.desc))) })) }) }
 export function intro(m: MapDef, go: () => void) { modal({ cls: 'intro', title: t(m.name), over: m.sandbox ? L('Serbest mod', 'Free play') : L('Yeni bölüm', 'New chapter'), body: h('div', null, mini(m), h('p', null, t(m.story)), m.goals.length ? h('ol.glist', null, ...m.goals.map(g => h('li', null, goalText(g)))) : null), acts: [[L('Kente başla', 'Start building'), 'gold', go]] }) }
 /** docs/privacy.html ile aynı metin; uygulama ağ kullanmadığı için içeride durur */
-function privacy() {
+export function privacy() {
   const p = (b: string, x: string) => h('p', null, h('b', null, b + ' '), x)
   modal({ title: L('Gizlilik politikası', 'Privacy policy'), body: h('div.policy', null,
     p(L('Hesap yok.', 'No account.'), L('Bizim sunucumuz yok; kentlerin, yıldızların ve ayarların yalnız bu cihazda saklanır. Cihaz yedeğinde yer alabilirler.', 'We have no servers; your cities, stars and settings are stored only on this device. They may be part of your device backup.')),
     p(L('Reklamlar.', 'Ads.'), L('Reklamları Google AdMob gösterir. Kişiselleştirilmez, takip izni istenmez. Google, reklamı göstermek, ölçmek ve kötüye kullanımı önlemek için cihaz bilgisi, IP\'den yaklaşık konum ve reklam etkileşimi gibi verileri işleyebilir.', 'Ads are shown by Google AdMob. They are not personalised and no tracking permission is requested. Google may process device information, approximate location from your IP and ad interactions to show and measure ads and prevent abuse.')),
-    p(L('Satın alma.', 'Purchases.'), L('Ödemeyi Apple alır; kart bilgilerin bize ulaşmaz.', 'Apple handles payment; we never see your card details.')),
-    p(L('Silmek için.', 'To delete it.'), L('Ana menüden Ayarlar, "Bütün ilerlemeyi sil". Satın alınan Başkan Paketi silinmez.', 'Main menu, Settings, "Delete all progress". A purchased Mayor Pack is kept.'))), acts: [[L('Tamam', 'OK'), 'gold', () => {}]] })
+    p(L('Satın alma.', 'Purchases.'), L('Ödemeyi ve abonelikleri Apple yürütür; kart bilgilerin bize ulaşmaz. Üyeliğinin sürüp sürmediği yalnız bu cihazda okunur.', 'Apple handles payments and subscriptions; we never see your card details. Whether your membership is active is read only on this device.')),
+    p(L('Silmek için.', 'To delete it.'), L('Ana menüden Ayarlar, "Bütün ilerlemeyi sil". Bu, Başkan Üyeliği\'ni iptal etmez; aboneliği App Store hesabından iptal edersin.', 'Main menu, Settings, "Delete all progress". This does not cancel a Mayor Membership; cancel it in your App Store account.'))), acts: [[L('Tamam', 'OK'), 'gold', () => {}]] })
 }
 export function settingsSheet(game: Game, rebuild: () => void) {
   const body = h('div.sets'), draw = () => {

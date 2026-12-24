@@ -9,13 +9,16 @@ import UserMessagingPlatform
 ///
 /// Altın paketleri: işlem JS'e "purchase" olayıyla gider; oyun kaydı yazınca `finish` çağrılır.
 /// Arada uygulama kapanırsa işlem bitmemiş kalır ve sonraki açılışta yeniden gelir, para kaybolmaz.
+/// Abonelik: hak `Transaction.currentEntitlements`tan okunur; süresi dolan ya da iade edilen listede çıkmaz.
 @objc(GelirPlugin)
 public class GelirPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "GelirPlugin"
     public let jsName = "Gelir"
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "begin", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "owned", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "products", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "manage", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "buy", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "finish", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "restore", returnType: CAPPluginReturnPromise),
@@ -32,7 +35,7 @@ public class GelirPlugin: CAPPlugin, CAPBridgedPlugin {
 
     // MARK: - Satın alma
 
-    /// Dinlemeyi başlatır, yarım kalmış işlemleri yollar, kalıcı ürünleri döndürür.
+    /// Dinlemeyi başlatır, yarım kalmış işlemleri yollar, etkin abonelikleri döndürür.
     @objc func begin(_ call: CAPPluginCall) {
         if updates == nil {
             updates = Task { [weak self] in
@@ -45,16 +48,53 @@ public class GelirPlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
+    @objc func owned(_ call: CAPPluginCall) {
+        Task { call.resolve(["owned": await self.owned()]) }
+    }
+
+    /// Apple'ın abonelik yönetim sayfası; sayfa kapanınca döner.
+    @objc func manage(_ call: CAPPluginCall) {
+        Task { @MainActor in
+            guard let scene = self.bridge?.viewController?.view.window?.windowScene else { call.reject("sahne"); return }
+            do {
+                try await AppStore.showManageSubscriptions(in: scene)
+                call.resolve()
+            } catch {
+                call.reject(error.localizedDescription)
+            }
+        }
+    }
+
     @objc func products(_ call: CAPPluginCall) {
         let ids = call.getArray("ids", String.self) ?? []
         Task {
             do {
                 let list = try await Product.products(for: ids)
-                call.resolve(["products": list.map { ["id": $0.id, "price": $0.displayPrice] }])
+                var out: [[String: Any]] = []
+                for product in list { out.append(await self.describe(product)) }
+                call.resolve(["products": out])
             } catch {
                 call.reject(error.localizedDescription)
             }
         }
+    }
+
+    /// Fiyat metni mağazanındır. Deneme yalnız bu Apple hesabının hakkı varsa bildirilir.
+    private func describe(_ p: Product) async -> [String: Any] {
+        var d: [String: Any] = ["id": p.id, "price": p.displayPrice, "amount": NSDecimalNumber(decimal: p.price).doubleValue]
+        guard let s = p.subscription else { return d }
+        if s.subscriptionPeriod.unit == .year { d["monthly"] = (p.price / 12).formatted(p.priceFormatStyle) }
+        if let offer = s.introductoryOffer, offer.paymentMode == .freeTrial, await s.isEligibleForIntroOffer {
+            d["trial"] = offer.period.value * offer.periodCount
+            switch offer.period.unit {
+            case .day: d["unit"] = "day"
+            case .week: d["unit"] = "week"
+            case .month: d["unit"] = "month"
+            case .year: d["unit"] = "year"
+            @unknown default: d["trial"] = nil
+            }
+        }
+        return d
     }
 
     @objc func buy(_ call: CAPPluginCall) {
@@ -112,7 +152,8 @@ public class GelirPlugin: CAPPlugin, CAPBridgedPlugin {
             notifyListeners("revoked", data: ["id": t.productID])
             return
         }
-        notifyListeners("purchase", data: ["id": t.productID, "tx": String(t.id)], retainUntilConsumed: true)
+        let active = !t.isUpgraded && (t.expirationDate.map { $0 > Date() } ?? true)
+        notifyListeners("purchase", data: ["id": t.productID, "tx": String(t.id), "active": active], retainUntilConsumed: true)
     }
 
     private func owned() async -> [String] {

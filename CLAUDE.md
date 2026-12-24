@@ -9,7 +9,7 @@
 
 ## Teknoloji
 Vite + TypeScript + Three.js (0.188) + Capacitor 9 (iOS, SPM). Arayüz HTML/CSS, sahne WebGL. Hesap ve sunucu yok.
-Gelir: AdMob (ödüllü + bölüm arası, kişiselleştirilmemiş, ATT yok) ve StoreKit 2 satın alma; kod `src/gelir.ts` + `plugins/gelir`. Kayıt `@capacitor/preferences` ile. Dikey ekran, tek elle oynanır.
+Gelir: AdMob (ödüllü + bölüm arası, kişiselleştirilmemiş, ATT yok) ve StoreKit 2 satın alma ve abonelik; kod `src/gelir.ts` + `plugins/gelir`. Kayıt `@capacitor/preferences` ile. Dikey ekran, tek elle oynanır.
 
 ## Durum
 - [x] Marka: `brand/logo.py` → `public/brand/layer_emu.png`, `layer_arc.png`, `logo.png`, `brand/ikon_1024.png`, `brand/splash_2732.png`
@@ -37,7 +37,7 @@ Gelir: AdMob (ödüllü + bölüm arası, kişiselleştirilmemiş, ATT yok) ve S
 - Gelir: vergi (3 kademe) + dolu işler + turizm − bakım. Turizm kentin memnuniyetiyle çarpılır.
 - Yangın: itfaiye varsa kendiliğinden söner, yoksa oyuncu dokunarak söndürür.
 - Meclis kartları: ~90 saniyede bir iki seçenekli karar (en az 20 kart, TR/EN, esprili).
-- Çevrimdışı gelir: en çok 2 saat, %5 (reklamla ya da Başkan Paketi'yle iki katı).
+- Çevrimdışı gelir: en çok 2 saat, %5 (reklamla ya da Başkan Üyeliği'yle iki katı).
 - `advice.ts` danışman: en acil ihtiyacı ve önerileri verir; "Önerilen" sekmesi ve sol üstteki satır bunu kullanır.
 
 ### Jüri (oyunun imzası)
@@ -55,7 +55,7 @@ Ortalama ≥5 / 7 / 8,5 → 1 / 2 / 3 yıldız. Yıldızlar sonraki bölümü a�
 - Kamera: sürükle, iki parmakla yakınlaş ve döndür. Piksel oranı en çok 2; hedef 60 fps.
 
 ### Gelir
-- Mağaza: Başkan Paketi (kalıcı, bölüm arası reklamı kaldırır), üç altın paketi. Ödüllü reklam: destek altını (3 dk arayla, günde 12) ve çevrimdışı geliri katlama.
+- Mağaza: Başkan Üyeliği (aylık ₺49,99 / yıllık ₺449,99 + 3 gün deneme; EmuAstro ile aynı düzen; reklamsız, destek altını reklamsız, bekleme altını iki kat), üç altın paketi. Kalıcı paket yok: aboneliği anlamsız kılar. Üyelik `Transaction.currentEntitlements`tan okunur (açılışta, öne gelince, yönetimden dönünce); sunucu olmadığı için RevenueCat kullanılmaz. Ödüllü reklam: destek altını (3 dk arayla, günde 12) ve çevrimdışı geliri katlama.
 - Bölüm arası reklam: jüriden ya da kentten menüye dönerken, ilk yıldızdan sonra, en sık 4 dakikada bir. Oyunun ortasında reklam çıkmaz.
 - Kentin tamamı satın almadan bitirilebilir; denge testi bunu ölçer.
 

@@ -14,29 +14,41 @@ Bunlar hesap, ücret ve gizli anahtar gerektirdiği için sende. Sırayla:
    - Geçiş reklamı birimi → `ADMOB_INTERSTITIAL_IOS`
    - Gizlilik ve mesajlaşma → Avrupa düzenlemeleri mesajını bu uygulama için yayınla; yoksa Avrupa'da reklam çıkmaz.
 
-   **Satın almalar** (App Store Connect → Emu Kent → In-App Purchases). Önce Business bölümünde ücretli uygulama sözleşmesi, banka ve vergi bilgileri etkin olmalı.
+   **Abonelik** (App Store Connect → Emu Kent → Subscriptions). Grup adı `Başkan Üyeliği`; gruba da Türkçe ve İngilizce görünen ad (Localization) ekle: `Başkan Üyeliği` / `Mayor Membership`.
+
+   | Ürün kimliği | Süre | Seviye | Görünen ad TR / EN | Açıklama TR / EN | Fiyat |
+   |---|---|---|---|---|---|
+   | `com.emukent.app.baskan.yillik` | 1 Year | 1 | Başkan Yıllık / Mayor Yearly | Reklamsız oyun, iki kat bekleme altını / No ads, double gold while away | ₺449,99 |
+   | `com.emukent.app.baskan.aylik` | 1 Month | 1 | Başkan Aylık / Mayor Monthly | Reklamsız oyun, iki kat bekleme altını / No ads, double gold while away | ₺49,99 |
+
+   - Yıllık plana deneme: Subscription Prices → + → Introductory Offer → Free → 3 Days, bütün ülkeler. Oyun denemeyi yalnız hakkı olana gösterir; eklemezsen hiç göstermez (o zaman mağaza açıklamasındaki deneme cümlesini de sil).
+   - İki abonelik için de inceleme görseli gerekir: Mağaza ekranının görüntüsü, 1 MB altında JPG (büyük PNG "Processing"te takılıyor).
+   - RevenueCat gerekmez: hesap ve sunucu olmadığı için üyelik doğrudan StoreKit 2'den okunur.
+
+   **Altın paketleri** (App Store Connect → Emu Kent → In-App Purchases). Paid Apps sözleşmesi, banka ve vergi ortak hesapta zaten tamam.
 
    | Ürün kimliği | Tür | Ad | Önerilen fiyat |
    |---|---|---|---|
-   | `com.emukent.app.baskan` | Non-Consumable | Başkan Paketi / Mayor Pack | ₺199,99 |
    | `com.emukent.app.altin.kese` | Consumable | 5.000 altın / 5,000 gold | ₺49,99 |
    | `com.emukent.app.altin.sandik` | Consumable | 25.000 altın / 25,000 gold | ₺149,99 |
    | `com.emukent.app.altin.hazine` | Consumable | 100.000 altın / 100,000 gold | ₺399,99 |
 
-   Fiyatı orada belirlersin, oyun kendisi okur. İlk gönderimde dört ürünü de sürüme ekle (sürüm sayfası → In-App Purchases).
+   Fiyatı orada belirlersin, oyun kendisi okur. İlk gönderimde sürüm ve ürünler **tek gönderimde** olmalı: önce sürüm sayfasında Add for Review (paneli göndermeden kapat), sonra abonelik grubu, yıllık, aylık ve üç altın paketinde Add for Review. Göndermeden önce Items = 7 olduğunu gör.
 4. **Derleme:** çalışma dalını `main` dalına al. Sonra Actions → **iOS TestFlight** → Run workflow. Yapı, Apple işledikten sonra TestFlight'ta görünür.
 5. **Web sayfaları:** Settings → Pages → Deploy from a branch → `main` / `docs`.
    - Gizlilik: `https://halilcuneytturhan.github.io/emukent/privacy.html`
    - Destek: `https://halilcuneytturhan.github.io/emukent/`
-6. **Mağaza sayfası:** metinler `store/metin_tr.md` ve `store/metin_en.md`; görseller `store/ekran/tr` ve `store/ekran/en` (6.9 inç, 1320 × 2868).
+6. **Mağaza sayfası:** metinler `store/metin_tr.md` ve `store/metin_en.md` (sondaki Kullanım Koşulları ve gizlilik bağlantılarını silme; EmuAstro 1.2 bu yüzden 3.1.2'den döndü); görseller `store/ekran/tr` ve `store/ekran/en` (6.9 inç, 1320 × 2868).
 7. **App Privacy:** "Yes, we collect data" (Google AdMob yüzünden). İşaretle: Coarse Location, Device ID, Product Interaction, Advertising Data, Crash Data, Performance Data, Other Diagnostic Data. Amaç: Third-Party Advertising ve Analytics. Kimliğe bağlı: hayır. Takip (tracking): hayır.
 8. **Kategori:** Oyunlar → Simülasyon, ikinci: Strateji. **Yaş sınırı:** anketi doldur; oyunda şiddet, kumar, sohbet ya da web erişimi yok; reklam **var**.
 9. **Şifreleme sorusu:** projede yanıtlı (`ITSAppUsesNonExemptEncryption = false`).
-10. **İnceleme notu:** aşağıdaki metni yapıştır, sonra gönder.
+10. **İnceleme notu:** aşağıdaki metni yapıştır; ek olarak gerçek iPhone'da çekilmiş ekran kaydı yükle (açılış, bir tur oyun, Mağaza, Sandbox ile üyelik satın alma). Kayıt yoksa Apple ilk gönderimi 2.1 ile geri çeviriyor.
 
-> Emu Kent is a single-player city builder that also works offline. No account or sign-in is needed. In-app purchases are in the Shop (third button at the bottom, or on the main menu), including Restore Purchases. Ads are non-personalised Google AdMob ads; no tracking is used. The first chapter has a short tutorial; "Free play" on the main menu opens every building immediately. All progress is stored on the device.
+> Emu Kent is a single-player city builder for casual players who enjoy calm strategy games; it also works offline. No account or sign-in is needed. The Shop (third button at the bottom, or on the main menu) has the auto-renewable Mayor Membership (monthly and yearly: no ads, bonus gold without ads, double offline gold), three consumable gold packs, Restore Purchases, Manage Subscription, Terms of Use and Privacy Policy. The game can be finished without buying anything. Ads are non-personalised Google AdMob ads; no tracking is used. The first chapter has a short tutorial; "Free play" on the main menu opens every building immediately. All progress is stored on the device. External services: Google AdMob and Apple StoreKit only. The app works the same in every region, has no user-generated content and is not in a regulated industry.
 
-Göndermeden önce TestFlight'tan kendi telefonunda bir bölüm oyna: akıcılık, ısınma, ses ve titreşim yalnız gerçek cihazda anlaşılır.
+Göndermeden önce TestFlight'ta Mağaza'yı dene: fiyatlar geliyor mu, deneme yazısı doğru mu, satın alma, geri yükleme ve "Aboneliği yönet" çalışıyor mu. TestFlight'ta ücret alınmaz.
+
+Kendi telefonunda bir bölüm de oyna: akıcılık, ısınma, ses ve titreşim yalnız gerçek cihazda anlaşılır.
 
 ## Denetim akışı
 

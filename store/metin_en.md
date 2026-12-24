@@ -30,7 +30,17 @@ WHAT IS INSIDE
 • An adviser that suggests what to build next
 • English and Turkish
 
-No account needed and playable offline. The game is free, with ads and optional purchases. The Mayor Pack removes the ads between chapters.
+No account needed and playable offline. The game is free, with ads and optional purchases.
+
+MAYOR MEMBERSHIP (optional subscription)
+• No ads anywhere in the game
+• Bonus gold without watching ads
+• Double gold while you are away
+
+Options: Monthly and Yearly. The yearly plan has a 3-day free trial for new subscribers. Payment is charged to your Apple account when you confirm the purchase. The subscription renews automatically for the same period and price unless cancelled at least 24 hours before the current period ends. You can manage and cancel it in your App Store account settings.
+
+Terms of Use (EULA): https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
+Privacy Policy: https://halilcuneytturhan.github.io/emukent/privacy.html#en
 
 ## What's New (1.0)
 
