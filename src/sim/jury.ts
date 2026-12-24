@@ -17,7 +17,9 @@ const PRAISE: Record<Juror, T2[]> = {
   yesim: [['Ağaçlar burada fısıldaşmıyor, şarkı söylüyor.', 'The trees here do not whisper, they sing.'], ['Kıyıda yürüdüm, ayakkabımı unuttum. İltifat sayın.', 'I walked along the shore and forgot my shoes. Take it as a compliment.']],
   nuket: [['Limandan otele sekiz dakikada geldim. Kornaya hiç basmadım!', 'Eight minutes from harbour to hotel, and I never touched the horn!'], ['Rota temiz, mürettebat sağlıklı. Tam yol ileri!', 'Clear route, healthy crew. Full speed ahead!']],
 }
-export function judge(c: City): { list: Verdict[]; avg: number; stars: 0 | 1 | 2 | 3 } {
+/** Aşamayı geçmek için gereken ortalama: jüri her aşamada biraz daha titiz. */
+export const PASS = [5, 6, 6.5]
+export function judge(c: City): { list: Verdict[]; avg: number; need: number; pass: boolean } {
   const s = c.s, homes = c.list.filter(b => DEF[b.id].cap), hl = Math.max(1, homes.length)
   let coast = 0, ugly = 0
   for (let i = 0; i < c.occ.length; i++) if (c.land[i] !== SEA && c.near(i).some(j => c.land[j] === SEA)) { coast++; const b = c.get(c.occ[i]); if ((b && DEF[b.id].pollution) || c.dirt[i] > 1.5) ugly++ }
@@ -48,5 +50,5 @@ export function judge(c: City): { list: Verdict[]; avg: number; stars: 0 | 1 | 2
     return { who, score, parts: p.map(({ name, v }) => ({ name, v: Math.round(v * 10) / 10 })), line: low.v >= 7.5 ? PRAISE[who][c.t % 2] : low.bad }
   })
   const avg = Math.round(list.reduce((a, v) => a + v.score, 0) / 3 * 10) / 10
-  return { list, avg, stars: avg >= 8.5 ? 3 : avg >= 7 ? 2 : avg >= 5 ? 1 : 0 }
+  const need = PASS[Math.min(2, c.stage)]; return { list, avg, need, pass: avg >= need }
 }

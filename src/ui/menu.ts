@@ -4,11 +4,13 @@ import type { Game } from '../game'
 import { THEMES } from '../gfx/world'
 import { L, num, setLang, t } from '../i18n'
 import { RANKS } from '../sim/defs'
-import { buildTerrain, FOREST, MAPS, ROCK, SAND, SEA, type MapDef } from '../sim/maps'
+import { buildTerrain, FOREST, MAPS, ROCK, SAND, SEA, type Goal, type MapDef } from '../sim/maps'
+import { bonus, daily, dailyOpen, jobsDone, level, title, type Job } from '../seviye'
+import type { City } from '../sim/city'
 import { progress, saveSettings, settings, totalStars, wipe } from '../store'
 import { btn, h, icon } from './dom'
-import { goalText } from './hud'
-import { I } from './icons'
+import { goalIcon, goalText } from './hud'
+import { I, type Icon } from './icons'
 import { modal, sheet } from './sheet'
 import { shop } from './shop'
 import { adsPrivacy, privacyForm } from '../gelir'
@@ -24,9 +26,27 @@ function mini(m: MapDef) {
 const starRow = (n: number) => h('div.srow', null, ...[1, 2, 3].map(i => icon(I.star, i <= n ? 'on' : '')))
 export function mainMenu(game: Game, open: (id: string, fresh: boolean) => void, rebuild: () => void) {
   const last = progress.last && progress.saves[progress.last] ? MAPS.find(m => m.id === progress.last)! : null, el = h('div.mainmenu', null, h('img.mlogo', { src: './brand/logo.png', alt: 'Emu Kent' }), h('div.mstack', null,
-    last ? btn('gold.big', L('Devam et', 'Continue'), I.play, () => { audio.play('open'); open(last.id, false) }) : btn('gold.big', L('Oyna', 'Play'), I.play, () => { audio.play('open'); open('koy', true) }), last ? h('small.msub', null, `${t(last.name)} · ${num(progress.saves[last.id].b.reduce((a, b) => a + b[5], 0))} ${L('nüfus', 'residents')}`) : null,
+    last ? btn('gold.big', L('Devam et', 'Continue'), I.play, () => { audio.play('open'); open(last.id, false) }) : btn('gold.big', L('Oyna', 'Play'), I.play, () => { audio.play('open'); open('koy', true) }), last ? h('small.msub', null, `${t(last.name)} · ${num(progress.saves[last.id].b.reduce((a, b) => a + b[5], 0))} ${L('nüfus', 'residents')}${stageOf(last)}`) : null,
     btn('cream.big', L('Bölümler', 'Chapters'), I.map, () => { audio.play('open'); chapters(open) }), h('div.mrow', null, btn('glass', L('Serbest', 'Free play'), I.house, () => { audio.play('open'); start(MAPS.find(m => m.sandbox)!, open) }), btn('glass', L('Mağaza', 'Shop'), I.bag, () => { audio.play('open'); shop(false) }), btn('glass', L('Ayarlar', 'Settings'), I.gear, () => { audio.play('open'); settingsSheet(game, rebuild) }))))
+  if (dailyOpen() && jobsDone() < 3) el.querySelector('.cream.big')!.append(h('em.jobs', { 'aria-label': L('Günün işleri', 'Daily jobs') }, `${jobsDone()}/3`))
   return el
+}
+const stageOf = (m: MapDef) => { const s = progress.saves[m.id]; return m.sandbox || !s ? '' : (s.stage ?? 0) >= 3 ? L(' · tamamlandı', ' · completed') : L(` · ${(s.stage ?? 0) + 1}. aşama`, ` · stage ${(s.stage ?? 0) + 1}`) }
+export function jobText(k: Job, n: number) {
+  switch (k) {
+    case 'build': return L(`${n} yapı kur`, `Build ${n} buildings`); case 'home': return L(`${n} konut kur`, `Build ${n} homes`); case 'work': return L(`${n} iş yeri aç`, `Open ${n} businesses`)
+    case 'green': return L(`${n} yaşam alanı kur`, `Build ${n} parks or venues`); case 'goal': return L(`${n} hedef ya da görev bitir`, `Finish ${n} goals or tasks`); case 'card': return L(`${n} meclis kararı ver`, `Make ${n} council decisions`)
+    case 'grow': return L(`${n} konut kat çıksın`, `Have ${n} homes grow`); case 'upgrade': return L(`${n} yapı geliştir`, `Upgrade ${n} buildings`); case 'road': return L(`${n} karo yol çiz`, `Draw ${n} road tiles`)
+  }
+}
+/** Başkanlık seviyesi ve günün işleri: Bölümler'in başında ve oyun içi menüde durur. */
+export function journey() {
+  const v = level(), d = dailyOpen() ? daily() : null, n = d ? jobsDone(d) : 0, left = 7 - (d?.days ?? 0) % 7
+  return h('div.journey', null,
+    h('div.rank', null, h('b', null, L(`${v.l}. seviye`, `Level ${v.l}`)), h('small', null, `${t(title(v.l))}${v.l > 1 ? L(` · gelir +%${Math.round(bonus(v.l) * 100)}`, ` · income +${Math.round(bonus(v.l) * 100)}%`) : ''}`), h('u', null, h('i', { style: `width:${v.at / v.of * 100}%` }))),
+    d ? h('div.jobs-c', null, h('div.jobs-h', null, h('b', null, L('Günün işleri', 'Daily jobs')), h('small', null, n === 3 ? L('Bitti, yarın yenileri gelir', 'Done, new ones tomorrow') : L(`${left} gün sonra büyük sandık`, `Big chest in ${left} days`))),
+      ...d.jobs.map(j => h('div.job' + (j.v >= j.n ? '.on' : ''), null, icon(j.v >= j.n ? I.check : I.star), h('span', null, h('em', null, jobText(j.k, j.n)), h('u', null, h('i', { style: `width:${j.v / j.n * 100}%` }))), h('b', null, `${j.v}/${j.n}`))))
+      : h('p.desc', null, L('Günün işleri 2. seviyede açılır. Hedef bitirdikçe seviyen yükselir.', 'Daily jobs open at level 2. Finishing goals raises your level.')))
 }
 function start(m: MapDef, open: (id: string, fresh: boolean) => void) {
   const s = progress.saves[m.id]; if (!s) { open(m.id, true); return }
@@ -34,10 +54,28 @@ function start(m: MapDef, open: (id: string, fresh: boolean) => void) {
 }
 export function chapters(open: (id: string, fresh: boolean) => void) {
   const st = totalStars(), list = MAPS.filter(m => !m.sandbox); let sh: { close: () => void }
-  sh = sheet({ title: L('Bölümler', 'Chapters'), body: h('div.maps', null, h('p.desc', null, icon(I.star, 'on'), L(` ${st} / ${list.length * 3} yıldız`, ` ${st} / ${list.length * 3} stars`)), btn('cream.wide', L('Rozetler', 'Badges') + ` ${progress.badges.length}/${BADGES.length}`, I.medal, () => { audio.play('open'); badges() }), ...list.map((m, i) => { const ok = st >= m.need, s = progress.saves[m.id]; return h('button.map' + (ok ? '' : '.lock'), { type: 'button', onclick: () => { if (!ok) { audio.play('bad'); return } audio.play('open'); sh.close(); start(m, open) } }, mini(m), h('div.minfo', null, h('small', null, L(`${i + 1}. bölüm`, `Chapter ${i + 1}`) + (s ? ' · ' + t(RANKS.filter(r => s.peak >= r.pop).at(-1)!.name) : '')), h('b', null, t(m.name)), h('span', null, t(m.story)), ok ? starRow(progress.stars[m.id] ?? 0) : h('div.need', null, icon(I.lock), L(`${m.need} yıldızla açılır`, `Needs ${m.need} stars`)))) })) })
+  sh = sheet({ title: L('Bölümler', 'Chapters'), body: h('div.maps', null, journey(), h('p.desc', null, icon(I.star, 'on'), L(` ${st} / ${list.length * 3} yıldız`, ` ${st} / ${list.length * 3} stars`)), btn('cream.wide', L('Rozetler', 'Badges') + ` ${progress.badges.length}/${BADGES.length}`, I.medal, () => { audio.play('open'); badges() }), ...list.map((m, i) => { const ok = st >= m.need, s = progress.saves[m.id]; return h('button.map' + (ok ? '' : '.lock'), { type: 'button', onclick: () => { if (!ok) { audio.play('bad'); return } audio.play('open'); sh.close(); start(m, open) } }, mini(m), h('div.minfo', null, h('small', null, L(`${i + 1}. bölüm`, `Chapter ${i + 1}`) + (s ? ' · ' + t(RANKS.filter(r => s.peak >= r.pop).at(-1)!.name) + stageOf(m) : '')), h('b', null, t(m.name)), h('span', null, t(m.story)), ok ? starRow(progress.stars[m.id] ?? 0) : h('div.need', null, icon(I.lock), L(`${m.need} yıldızla açılır`, `Needs ${m.need} stars`)))) })) })
 }
 export function badges() { sheet({ title: L('Rozetler', 'Badges') + ` ${progress.badges.length}/${BADGES.length}`, body: h('div.badges', null, ...BADGES.map(b => { const on = progress.badges.includes(b.id); return h('div.badge' + (on ? '.on' : ''), null, icon(I[on ? b.ic : 'lock']), h('b', null, t(b.name)), h('small', null, t(b.desc))) })) }) }
-export function intro(m: MapDef, go: () => void) { modal({ cls: 'intro', title: t(m.name), over: m.sandbox ? L('Serbest mod', 'Free play') : L('Yeni bölüm', 'New chapter'), body: h('div', null, mini(m), h('p', null, t(m.story)), m.goals.length ? h('ol.glist', null, ...m.goals.map(g => h('li', null, goalText(g)))) : null), acts: [[L('Kente başla', 'Start building'), 'gold', go]] }) }
+/** Yapı resimleri açılışta bir kez üretilir */
+let pics: Record<string, string> = {}
+export const usePics = (p: Record<string, string>) => { pics = p }
+/** Görev sayfası: harita, yıldızlar, varsa yenilik ve her görev kendi resmi ve ödülüyle. Bölüme girerken ve aşama atlayınca açılır. */
+function goalPage(c: City, o: { title: string; over: string; text: string; news?: [Icon, string]; go: () => void; label: string }) {
+  const m = c.map, won = m.sandbox ? 0 : Math.min(3, c.stage)
+  const row = (g: Goal, i: number) => h('div.gt', { style: `animation-delay:${.12 + i * .06}s` }, g.k === 'build' ? h('img', { src: pics[g.id], alt: '' }) : h('i.gt-i.gk-' + g.k, null, icon(I[goalIcon(g)])), h('b', null, goalText(g)), h('span', null, icon(I.coin), '+' + num(c.reward(i))))
+  modal({ cls: 'intro.goalp', title: o.title, body: h('div', null,
+    h('div.gp-top', null, mini(m), h('div', null, h('small', null, o.over), h('h3', null, o.title), m.sandbox ? null : h('div.gp-st', null, ...[1, 2, 3].map(i => h('i' + (i <= won ? '.on' : i === won + 1 ? '.now' : ''), { html: I.star }))))),
+    h('p', null, o.text), o.news ? h('div.gp-new', null, icon(I[o.news[0]]), h('span', null, o.news[1])) : null,
+    h('div.gts', null, h('div.gt-h', null, h('small', null, L('Görevler', 'Goals')), h('small', null, L('Bitirince ödül', 'Reward'))), ...c.goals.map(row))), acts: [[o.label, 'gold', o.go]] })
+}
+export function intro(c: City, go: () => void) { const m = c.map; goalPage(c, { title: t(m.name), over: m.sandbox ? L('Serbest mod', 'Free play') : L('Yeni bölüm · 1. aşama', 'New chapter · stage 1'), text: t(m.story), go, label: L('Kente başla', 'Start building') }) }
+/** Jüri geçirince: sıradaki aşamada ne var? */
+export function nextStage(c: City, go: () => void) {
+  const s = c.stage; goalPage(c, { over: t(c.map.name), title: c.endless ? L('Kent tamamlandı!', 'City complete!') : L(`${s + 1}. aşama`, `Stage ${s + 1}`), go, label: L('Devam', 'Continue'),
+    text: c.endless ? L('Üç yıldızın üçü de senin. Kent bitmeyen görevlerle yaşamaya devam ediyor.', 'All three stars are yours. The city lives on with endless tasks.') : s === 1 ? L('Kent büyüyor. Arsa değerlendikçe fiyatlar da artar.', 'The city is growing. As land gains value, prices rise too.') : L('Son aşama: bu kenti metropole dönüştür.', 'The final stage: turn this city into a metropolis.'),
+    news: c.endless ? undefined : s === 1 ? ['up', L('Yeni: yapıları geliştir. Bir yapıya dokun, daha çok iş, elektrik ya da turist getirsin.', 'New: upgrade buildings. Tap one to get more jobs, power or tourists.')] : ['up', L('Yeni: yapılar 3. seviyeye çıkabilir.', 'New: buildings can reach level 3.')] })
+}
 /** docs/privacy.html ile aynı içerik; çevrimdışı da okunsun diye içeride durur */
 export function privacy() {
   const p = (b: string, x: string) => h('p', null, h('b', null, b + ' '), x)

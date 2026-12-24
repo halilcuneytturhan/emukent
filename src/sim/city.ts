@@ -1,6 +1,6 @@
 import type { T2 } from '../i18n'
 import { CARDS, type Card, type Effect, type ModK } from './cards'
-import { AVENUE_CAP, AVENUE_COST, AVENUE_UNLOCK, BRIDGE_COST, CLEAR_COST, DEF, DEFS, RANKS, ROAD_CAP, ROAD_COST, type Def, type Field } from './defs'
+import { AVENUE_CAP, AVENUE_COST, AVENUE_UNLOCK, BRIDGE_COST, CLEAR_COST, DEF, DEFS, RANKS, ROAD_CAP, ROAD_COST, UP_GAIN, UP_KEEP, upCost, upgradable, type Def, type Field } from './defs'
 import { buildTerrain, FOREST, GRASS, MAPS, ROCK, SAND, SEA, type Goal, type MapDef } from './maps'
 
 export interface Building {
@@ -21,18 +21,22 @@ export interface Stats {
   covered: Record<Field, number>
 }
 export type Ev =
-  | { k: 'build' | 'grow' | 'fire' | 'saved' | 'burnt' | 'demolish'; x: number; y: number; size: number; id: string }
-  | { k: 'goal'; i: number; n: number } | { k: 'goals' } | { k: 'unlock'; id: string } | { k: 'rank'; i: number } | { k: 'card' } | { k: 'aid'; n: number } | { k: 'poor' }
+  | { k: 'build' | 'grow' | 'upgrade' | 'fire' | 'saved' | 'burnt' | 'demolish'; x: number; y: number; size: number; id: string }
+  | { k: 'goal'; i: number; n: number } | { k: 'goals' } | { k: 'unlock'; id: string } | { k: 'rank'; i: number } | { k: 'card' } | { k: 'aid'; n: number } | { k: 'poor' } | { k: 'road'; n: number }
 export interface Save {
   v: 1; map: string; t: number; money: number; taxLvl: number; peak: number; done: boolean[]; b: [string, number, number, number, number, number, number][]
-  roads: string; land: string; mods: Mod[]; cardT: number; card: string | null; seen: string[]; at: number; judged: boolean; aid: number; tasks?: { g: Goal[]; t: number[]; n: number }
+  roads: string; land: string; mods: Mod[]; cardT: number; card: string | null; seen: string[]; at: number; judged: boolean; aid: number; tasks?: { g: Goal[]; t: number[]; n: number }; stage?: number
 }
 export interface Mod { k: ModK; v: number; t: number }
 
 export const FIELDS: Field[] = ['green', 'school', 'health', 'fire', 'culture', 'transit', 'shop']
 const DIR = [[1, 0], [0, 1], [-1, 0], [0, -1]] as const
-const TAX = [.03, .05, .072]
+export const TAX = [.03, .05, .072]
 const GROW_HAPPY = [62, 76]
+/** Dolu evin bir kat daha çıkması için beklediği saniye (apartman, kule); üstüne eve göre 0-20 */
+const GROW_WAIT = [22, 70]
+/** Kaç nüfus artışı fiyatları başlangıç fiyatı kadar artırır */
+const LAND = 600
 export const LVL_USE = [1, 2.4, 5]
 export const NAMES_LVL: T2[] = [['Ev', 'House'], ['Apartman', 'Apartment'], ['Kule', 'Tower']]
 export const REASON = {
@@ -47,7 +51,11 @@ export class City {
   land: Uint8Array; road: Uint8Array; occ: Int32Array
   list: Building[] = []; private byUid = new Map<number, Building>(); private uid = 1
   money: number; taxLvl = 1; t = 0; peak = 0; done: boolean[]; judged = false; aid = 0
-  /** Bölümde haritanın hedefleri, Serbest Kent'te sürekli yenilenen üç görev */
+  /** Bitirilen aşama sayısı (0-3). Üçüncüden sonra kent, Serbest Kent gibi bitmeyen görevlerle sürer. */
+  stage = 0
+  /** Başkanlık seviyesinden gelen kalıcı gelir payı (0,05 = %5) */
+  bonus = 0
+  /** Aşamanın hedefleri; Serbest Kent'te ve üç aşaması biten kentte sürekli yenilenen üç görev */
   goals: Goal[]; private taskT = [0, 0, 0]; tasks = 0
   mods: Mod[] = []; cardT = 70; card: Card | null = null; seen: string[] = []
   field: Record<Field, Float32Array>; dirt: Float32Array; load: Float32Array; jam: Float32Array; linked: Uint8Array
@@ -59,7 +67,7 @@ export class City {
     this.map = MAPS.find(m => m.id === mapId)!; const n = this.n = this.map.n, k = n * n
     this.land = buildTerrain(this.map); this.road = new Uint8Array(k); this.occ = new Int32Array(k)
     this.forest0 = Math.max(1, this.land.reduce((a, v) => a + +(v === FOREST), 0))
-    this.money = this.map.money; this.goals = this.map.sandbox ? [{ k: 'pop', n: 50 }, { k: 'build', id: 'park', n: 2 }, { k: 'build', id: 'okul', n: 1 }] : this.map.goals; this.done = this.goals.map(() => false)
+    this.money = this.map.money; this.goals = []; this.done = []; this.setGoals()
     this.field = Object.fromEntries(FIELDS.map(f => [f, new Float32Array(k)])) as Record<Field, Float32Array>
     this.dirt = new Float32Array(k); this.load = new Float32Array(k); this.jam = new Float32Array(k); this.linked = new Uint8Array(k)
     this.s = { pop: 0, cap: 0, happy: 60, jobs: 0, workers: 0, powerUse: 0, powerMake: 0, waterUse: 0, waterMake: 0, tax: 0, work: 0, tourIncome: 0, upkeep: 0, net: 0, tourism: 0, clean: 100, flow: 100, green: 100, towers: 0, roads: 0, covered: Object.fromEntries(FIELDS.map(f => [f, 0])) as Record<Field, number> }
@@ -100,11 +108,43 @@ export class City {
   }
   private touch() { this.dirty = true; this.rev++ }
 
+  // ---- aşamalar
+  /** Hedefler sürekli yenileniyor mu? */
+  get endless() { return !!this.map.sandbox || this.stage >= 3 }
+  /** Jüri aşamayı geçirdi: sıradaki hedefler gelir. */
+  advance() {
+    if (this.endless) return; this.stage++; this.judged = false; this.setGoals()
+    if (this.endless) for (let i = 0; i < 3; i++) this.goals[i] = this.task(i)
+  }
+  private setGoals() {
+    this.taskT = [0, 0, 0]
+    this.goals = this.endless ? [{ k: 'pop', n: 50 }, { k: 'build', id: 'park', n: 2 }, { k: 'build', id: 'okul', n: 1 }] : this.stage ? this.map.more![this.stage - 1] : this.map.goals
+    this.done = this.goals.map(() => false)
+  }
+
+  // ---- geliştirme
+  /** Kentte yapıların çıkabileceği en üst seviye: 2. aşamada bir, 3. aşamada iki kez geliştirilir. */
+  get upMax() { return this.map.sandbox ? this.peak >= 400 ? 2 : this.peak >= 120 ? 1 : 0 : Math.min(2, this.stage) }
+  /** Geliştirme fiyatı; geliştirilemiyorsa 0 */
+  upPrice(b: Building) { const d = DEF[b.id]; return upgradable(d) && b.lvl < this.upMax ? this.worth(upCost(d, b.lvl)) : 0 }
+  upgrade(b: Building) {
+    const n = this.upPrice(b); if (!n || n > this.money || b.fire || !b.link) return false
+    this.money -= n; b.lvl++; this.touch(); this.events.push({ k: 'upgrade', x: b.x, y: b.y, size: DEF[b.id].size, id: b.id }); this.refresh(); this.measure(); return true
+  }
+  /** Yapılan geliştirmelerin toplamı */
+  get upgrades() { return this.list.reduce((a, b) => a + (upgradable(DEF[b.id]) ? b.lvl : 0), 0) }
+
   // ---- oyuncu eylemleri
   unlocked(id: string) { return !!this.map.sandbox || this.peak + this.map.head >= DEF[id].unlock }
   get avenue() { return !!this.map.sandbox || this.peak + this.map.head >= AVENUE_UNLOCK }
+  /** Arsa değeri: ilk aşamanın nüfusu geçilince fiyatlar kentle birlikte artar, para büyük kentte de anlamını korur. İlk aşama etkilenmez. */
+  get landValue() { return !this.map.sandbox && !this.stage ? 1 : Math.min(8, 1 + Math.max(0, this.peak - this.base) / LAND) }
+  private get base() { return this.map.goals.reduce((a, g) => g.k === 'pop' ? Math.max(a, g.n) : a, 0) || 600 }
+  private worth(n: number) { const v = n * this.landValue; return v < 1000 ? Math.round(v / 5) * 5 : Math.round(v / 50) * 50 }
+  /** Yapının bugünkü fiyatı */
+  price(id: string) { return this.landValue > 1 ? this.worth(DEF[id].cost) : DEF[id].cost }
   costOf(id: string, x: number, y: number) {
-    let c = DEF[id].cost; const s = DEF[id].size
+    let c = this.price(id); const s = DEF[id].size
     if (id !== 'koru') for (let j = 0; j < s; j++) for (let k = 0; k < s; k++) if (this.in(x + k, y + j) && this.land[this.i(x + k, y + j)] === FOREST) c += CLEAR_COST
     return c
   }
@@ -145,11 +185,11 @@ export class City {
       if (cost > this.money) { this.events.push({ k: 'poor' }); break }
       this.money -= cost; const i = this.i(x, y); this.road[i] = kind; if (this.land[i] === FOREST) this.land[i] = GRASS; c++
     }
-    if (c) { this.touch(); this.refresh(); this.measure() } return c
+    if (c) { this.events.push({ k: 'road', n: c }); this.touch(); this.refresh(); this.measure() } return c
   }
   refund(x: number, y: number) {
     const i = this.i(x, y); if (this.road[i]) return Math.floor((this.land[i] === SEA ? BRIDGE_COST : this.road[i] === 2 ? AVENUE_COST : ROAD_COST) / 2)
-    const b = this.at(x, y); return b ? Math.floor(DEF[b.id].cost / 2) : 0
+    const b = this.at(x, y); if (!b) return 0; const d = DEF[b.id]; let n = d.cost; if (upgradable(d)) for (let l = 0; l < b.lvl; l++) n += upCost(d, l); return Math.floor(n / 2)
   }
   demolish(x: number, y: number) {
     if (!this.in(x, y)) return false
@@ -195,9 +235,9 @@ export class City {
     for (const b of this.list) {
       const d = DEF[b.id]; b.link = b === hall || !!d.free || this.rim(b.x, b.y, d.size).some(i => this.linked[i])
       if (!b.link) continue
-      for (const f in d.cover) { const a = this.field[f as Field]; this.spread(b, d.cover[f as Field]!, i => { a[i]++ }) }
+      for (const f in d.cover) { const a = this.field[f as Field]; this.spread(b, d.cover[f as Field]! + (d.cap ? 0 : b.lvl), i => { a[i]++ }) }
       if (d.pollution) { const r = d.pollution + 1.5; this.spread(b, r, (i, k) => { this.dirt[i] += d.pollution! * (1 - k / (r + 1)) }) }
-      if (d.clean) { const r = Math.min(6, 2 + d.clean * .6); this.spread(b, r, (i, k) => { clean[i] += d.clean! * .8 * (1 - k / (r + 1.5)) }) }
+      if (d.clean) { const v = d.clean * UP_GAIN[d.cap ? 0 : b.lvl], r = Math.min(6, 2 + v * .6); this.spread(b, r, (i, k) => { clean[i] += v * .8 * (1 - k / (r + 1.5)) }) }
     }
     for (let i = 0; i < clean.length; i++) if (this.land[i] === FOREST) { clean[i] += .25; for (const j of this.near(i)) clean[j] += .15 }
     const m = this.mod('clean')
@@ -262,10 +302,10 @@ export class City {
     // boş duran iş yerinin gideri azalır
     const run = .3 + .7 * (s.jobs ? Math.min(1, s.workers / s.jobs) : 0)
     for (const b of this.list) {
-      const d = DEF[b.id], use = d.cap ? LVL_USE[b.lvl] : 1; if (!b.link) { up += d.upkeep; pop += b.pop; continue }
-      if (d.power) d.power > 0 ? pm += d.power : pu -= d.power * use
-      if (d.water) d.water > 0 ? wm += d.water : wu -= d.water * use
-      up += d.upkeep * (d.jobs ? run : 1); if (!b.fire) { jobs += d.jobs ?? 0; pay += (d.jobs ?? 0) * (d.pay ?? 0); tour += d.tourism ?? 0 }
+      const d = DEF[b.id], use = d.cap ? LVL_USE[b.lvl] : 1, g = d.cap ? 1 : UP_GAIN[b.lvl], keep = d.upkeep * (d.cap ? 1 : UP_KEEP[b.lvl]); if (!b.link) { up += keep; pop += b.pop; continue }
+      if (d.power) d.power > 0 ? pm += d.power * g : pu -= d.power * use
+      if (d.water) d.water > 0 ? wm += d.water * g : wu -= d.water * use
+      up += keep * (d.jobs ? run : 1); if (!b.fire) { jobs += (d.jobs ?? 0) * g; pay += (d.jobs ?? 0) * g * (d.pay ?? 0); tour += (d.tourism ?? 0) * g }
       if (d.cap) {
         cap += d.cap[b.lvl]; pop += b.pop; hap += b.happy * b.pop; tax += b.pop * TAX[this.taxLvl] * (d.tax ?? 1); if (b.id === 'ev' && b.lvl === 2) towers++
         const i = this.i(b.x, b.y); for (const f of FIELDS) if (this.field[f][i]) k[f] += b.pop
@@ -274,7 +314,7 @@ export class City {
     }
     s.pop = pop; s.cap = cap; s.happy = pop > .5 ? hap / pop : 60; s.jobs = jobs; s.workers = pop * .5
     s.powerUse = pu; s.powerMake = pm; s.waterUse = wu; s.waterMake = wm; s.towers = towers
-    const eff = this.efficiency, fill = jobs ? Math.min(1, s.workers / jobs) : 0, inc = 1 + this.mod('income')
+    const eff = this.efficiency, fill = jobs ? Math.min(1, s.workers / jobs) : 0, inc = 1 + this.mod('income') + this.bonus
     s.tourism = tour * (.3 + s.happy / 100) * Math.max(0, 1 + this.mod('tour')) * (.4 + .6 * s.clean / 100)
     s.tax = tax * inc * (.5 + .5 * eff); s.work = pay * fill * eff * inc; s.tourIncome = s.tourism * .09 * inc * Math.min(1, .25 + pop / 200); s.upkeep = up + this.roadUpkeep()
     s.net = s.tax + s.work + s.tourIncome - s.upkeep
@@ -294,27 +334,28 @@ export class City {
     switch (g.k) {
       case 'build': return this.list.filter(b => b.id === g.id && b.link).length
       case 'happy': return s.pop < 20 ? 0 : s.happy; case 'clean': case 'flow': return s.pop < 20 ? 0 : s[g.k]
-      case 'income': return s.net; default: return s[g.k]
+      case 'income': return s.net; case 'upgrade': return this.upgrades; default: return s[g.k]
     }
   }
   /** Aynı anda en çok üç hedef izlenir. */
   activeGoals() { const o: number[] = []; this.done.forEach((d, i) => { if (!d && o.length < 3) o.push(i) }); return o }
   reward(i: number) {
-    if (!this.map.sandbox) return 70 + i * 45 + Math.round(this.map.money * .05)
+    if (!this.endless) return Math.round((70 + i * 45 + this.map.money * .05) / 10) * 10 * [1, 4, 10][this.stage]
     const g = this.goals[i]; return Math.min(6000, Math.round((150 + this.peak * .7 + (g.k === 'build' ? DEF[g.id].cost * .3 : 0)) / 10) * 10)
   }
   /** Serbest Kent görevi: kentin şimdiki hâlinden biraz ötesi. Aynı türden iki görev yan yana gelmez. */
   private task(slot: number): Goal {
-    const s = this.s, pop = Math.max(s.pop, 40), up = (v: number, k: number) => Math.ceil(v / k) * k, o: Goal[] = [{ k: 'pop', n: up(pop * 1.25 + 30, 10) }], rich = Math.max(400, this.money * .8, s.net * 240)
+    const s = this.s, pop = Math.max(s.pop, 40), up = (v: number, k: number) => Math.ceil(v / k) * k, o: Goal[] = [{ k: 'pop', n: up(pop * (pop > 1500 ? 1.08 : 1.25) + 30, 10) }], rich = Math.max(400, this.money * .8, s.net * 240)
     if (s.pop > 60 && s.happy < 84) o.push({ k: 'happy', n: Math.min(88, Math.ceil(s.happy) + 4) })
     if (s.pop > 100) { o.push({ k: 'income', n: up(Math.max(4, s.net) * 1.3, 5) }, { k: 'tourism', n: up(s.tourism + 14, 10) }); if (s.clean < 92) o.push({ k: 'clean', n: Math.ceil(s.clean) + 4 }); if (s.flow < 90) o.push({ k: 'flow', n: Math.ceil(s.flow) + 5 }) }
     if (s.pop > 250) o.push({ k: 'towers', n: s.towers + 3 })
-    const have = (id: string) => this.list.filter(b => b.id === id).length, b = DEFS.filter(d => d.unlock < 1e8 && d.cost <= rich && !(d.unique && have(d.id)) && have(d.id) < 6 && (d.unlock <= s.pop * 2 + 60))
+    if (this.list.some(b => this.upPrice(b))) o.push({ k: 'upgrade', n: this.upgrades + 3 })
+    const have = (id: string) => this.list.filter(b => b.id === id).length, b = DEFS.filter(d => d.unlock < 1e8 && this.price(d.id) <= rich && !(d.unique && have(d.id)) && have(d.id) < 6 && (d.unlock <= s.pop * 2 + 60))
     for (let k = 0; k < 4 && b.length; k++) { const d = b[(this.rnd() * b.length) | 0]; o.push({ k: 'build', id: d.id, n: have(d.id) + (d.unique || d.size > 1 || d.cost > 400 ? 1 : 2) }) }
     const rest = this.goals.filter((_, i) => i !== slot), last = this.goals[slot], same = (a: Goal, b: Goal) => a.k === b.k && (a.k !== 'build' || a.id === (b as { id: string }).id)
     const ok = o.filter(g => !rest.some(r => same(r, g)) && !same(last, g)); return ok.length ? ok[(this.rnd() * ok.length) | 0] : o[0]
   }
-  get finished() { return !this.map.sandbox && this.done.every(Boolean) }
+  get finished() { return !this.endless && this.done.every(Boolean) }
 
   /** Bir saniyelik ilerleme */
   tick() {
@@ -330,7 +371,7 @@ export class City {
       const target = d.cap[b.lvl] * (b.link ? clamp((b.happy - 22) / 38, 0, 1) : 0), dp = target - b.pop
       b.pop = Math.abs(dp) < .15 ? target : b.pop + dp * .035 + Math.sign(dp) * .05
       const needs = this.growNeeds(b)
-      if (needs && !needs.length && b.pop >= d.cap[b.lvl] * .92 && !b.fire) { if (++b.up >= 22 + (b.v % 20)) { b.up = 0; b.lvl++; this.rev++; this.dirty = true; this.events.push({ k: 'grow', x: b.x, y: b.y, size: d.size, id: b.id }) } } else b.up = Math.max(0, b.up - 1)
+      if (needs && !needs.length && b.pop >= d.cap[b.lvl] * .92 && !b.fire) { if (++b.up >= GROW_WAIT[Math.min(1, b.lvl)] + (b.v % 20)) { b.up = 0; b.lvl++; this.rev++; this.dirty = true; this.events.push({ k: 'grow', x: b.x, y: b.y, size: d.size, id: b.id }) } } else b.up = Math.max(0, b.up - 1)
     }
     this.fires(); this.measure(); this.money += this.s.net
     this.progress(); this.council(); this.rescue()
@@ -341,7 +382,7 @@ export class City {
       if (safe) { b.fire += 6; if (b.fire > 42) { b.fire = 0; this.rev++; this.events.push({ k: 'saved', x: b.x, y: b.y, size: DEF[b.id].size, id: b.id }) } }
       else if (--b.fire <= 0) {
         this.events.push({ k: 'burnt', x: b.x, y: b.y, size: DEF[b.id].size, id: b.id })
-        if (b.lvl > 0) { b.lvl--; b.fire = 0; b.pop = Math.min(b.pop, DEF[b.id].cap![b.lvl]); this.touch() } else this.remove(b)
+        if (b.lvl > 0) { b.lvl--; b.fire = 0; const cap = DEF[b.id].cap; if (cap) b.pop = Math.min(b.pop, cap[b.lvl]); this.touch() } else this.remove(b)
       }
     }
     if (this.peak > 70 && this.t > 150 && this.rnd() < .0022 + Math.min(.006, this.list.length * .00004)) {
@@ -356,7 +397,7 @@ export class City {
     const was = this.finished
     for (const i of this.activeGoals()) {
       const ok = this.goalValue(this.goals[i]) >= this.goals[i].n - .001, n = ok ? this.reward(i) : 0; if (ok) { this.money += n; this.events.push({ k: 'goal', i, n }) }
-      if (!this.map.sandbox) { if (ok) this.done[i] = true; continue }
+      if (!this.endless) { if (ok) this.done[i] = true; continue }
       // çok uzun süren görev yenisiyle değişir: dolmuş bir kentte liste takılıp kalmasın
       if (ok) this.tasks++; if (ok || ++this.taskT[i] > 900) { this.goals[i] = this.task(i); this.taskT[i] = 0 }
     }
@@ -379,14 +420,14 @@ export class City {
     return {
       v: 1, map: this.map.id, t: this.t, money: Math.round(this.money * 100) / 100, taxLvl: this.taxLvl, peak: this.peak, done: [...this.done], mods: this.mods.map(m => ({ ...m })),
       b: this.list.map(b => [b.id, b.x, b.y, b.lvl, b.max, Math.round(b.pop * 10) / 10, b.v]), roads: this.road.join(''), land: this.land.join(''),
-      cardT: this.cardT, card: this.card?.id ?? null, seen: [...this.seen], at: Date.now(), judged: this.judged, aid: this.aid, ...(this.map.sandbox ? { tasks: { g: this.goals.map(g => ({ ...g })), t: [...this.taskT], n: this.tasks } } : {}),
+      cardT: this.cardT, card: this.card?.id ?? null, seen: [...this.seen], at: Date.now(), judged: this.judged, aid: this.aid, stage: this.stage, ...(this.endless ? { tasks: { g: this.goals.map(g => ({ ...g })), t: [...this.taskT], n: this.tasks } } : {}),
     }
   }
   static load(s: Save, rnd?: () => number): City {
     const c = new City(s.map, rnd); if (s.land.length !== c.land.length || s.roads.length !== c.road.length) { const m = c.moved(s); if (!m) return c; s = m }
     c.list = []; c.byUid.clear(); c.occ.fill(0); c.land = Uint8Array.from(s.land, Number); c.road = Uint8Array.from(s.roads, Number)
     for (const [id, x, y, lvl, max, pop, v] of s.b) if (DEF[id]) { const b = c.put(id, x, y); Object.assign(b, { lvl, max: Math.min(max, b.max), pop, v, happy: 62 }) }
-    c.money = s.money; c.taxLvl = s.taxLvl; c.t = s.t; c.peak = s.peak; c.done = c.goals.map((_, i) => !c.map.sandbox && s.done.length === c.goals.length && !!s.done[i]); if (c.map.sandbox && s.tasks) { c.goals = s.tasks.g; c.taskT = s.tasks.t; c.tasks = s.tasks.n } c.mods = s.mods; c.cardT = s.cardT; c.card = CARDS.find(k => k.id === s.card) ?? null
+    c.money = s.money; c.taxLvl = s.taxLvl; c.t = s.t; c.peak = s.peak; c.stage = clamp(s.stage ?? 0, 0, 3); c.setGoals(); c.done = c.goals.map((_, i) => !c.endless && s.done.length === c.goals.length && !!s.done[i]); if (c.endless && s.tasks) { c.goals = s.tasks.g; c.taskT = s.tasks.t; c.tasks = s.tasks.n } c.mods = s.mods; c.cardT = s.cardT; c.card = CARDS.find(k => k.id === s.card) ?? null
     c.seen = s.seen; c.judged = s.judged; c.aid = s.aid
     c.refresh(); c.measure(); for (let k = 0; k < 12; k++) { for (const b of c.list) if (DEF[b.id].cap) { let h = 50; for (const [, x] of c.why(b)) h += x; b.happy = b.link ? clamp(h, 0, 100) : 10 } c.measure() }
     return c

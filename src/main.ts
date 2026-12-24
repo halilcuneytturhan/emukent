@@ -13,11 +13,11 @@ import { L, num, setLang, t } from './i18n'
 import type { Save } from './sim/city'
 import { DEFS } from './sim/defs'
 import { MAPS } from './sim/maps'
-import { dropCity, loadAll, progress, saveProgress, settings } from './store'
+import { dropCity, loadAll, progress, settings } from './store'
 import { h, wait } from './ui/dom'
 import { Hud, juryScene } from './ui/hud'
 import { I } from './ui/icons'
-import { chapters, intro, mainMenu } from './ui/menu'
+import { chapters, intro, mainMenu, nextStage, usePics } from './ui/menu'
 import { modal } from './ui/sheet'
 import { splash } from './ui/splash'
 import { tutorial } from './ui/tutorial'
@@ -28,7 +28,7 @@ async function boot() {
   // resimler parça parça: splash canlandırması takılmasın
   const pics: Record<string, string> = {}, keys = [...DEFS.map(d => modelKey(d.id, 0, 0)), 'ev10', 'ev20', 'yali1', 'yali2', 'juri:beton', 'juri:yesim', 'juri:nuket', 'juri:halk']
   const body = keys.slice(0, -4); for (let i = 0; i < body.length; i += 20) { Object.assign(pics, thumbnails(body.slice(i, i + 20))); sp.progress(.35 + .3 * Math.min(1, (i + 20) / body.length)); await wait(30) } Object.assign(pics, thumbnails(keys.slice(-4), 420)); for (const d of DEFS) pics[d.id] = pics[modelKey(d.id, 0, 0)]
-  sp.progress(.75); await wait(30); const canvas = document.getElementById('sahne') as HTMLCanvasElement, game = new Game(canvas); guard(canvas, () => game.save()); let menu: HTMLElement | null = null, hud: Hud | null = null, tut: { end(): void } | null = null
+  usePics(pics); sp.progress(.75); await wait(30); const canvas = document.getElementById('sahne') as HTMLCanvasElement, game = new Game(canvas); guard(canvas, () => game.save()); let menu: HTMLElement | null = null, hud: Hud | null = null, tut: { end(): void } | null = null
   const fade = async (f: () => void) => { const e = h('div.fade'); document.body.append(e); await wait(30); e.classList.add('in'); await wait(330); f(); await wait(120); e.classList.remove('in'); setTimeout(() => e.remove(), 400) }
   const toMenu = (reload = true) => {
     tut?.end(); tut = null; hud?.destroy(); hud = null; game.ui = {}; const st = game.stage
@@ -38,12 +38,12 @@ async function boot() {
   const leave = () => void gelir.between().then(() => fade(() => toMenu()))
   const open = (id: string, fresh: boolean) => void fade(() => {
     menu?.remove(); menu = null; hud?.destroy(); tut?.end(); tut = null; const st = game.stage, m = MAPS.find(k => k.id === id)!, s = fresh ? null : progress.saves[id]; st.orbit = 0; st.pitchBias = 0; st.lift = 0; st.interactive = true; if (fresh) void dropCity(id)
-    const c = game.open(s ?? id, true); st.dist = st.maxDist * .75; st.focus(c.map.hall[0] + 1, c.map.hall[1] + 1.6, s ? 24 : 20); hud = new Hud(game, pics, leave, jury); document.body.append(hud.el); const H = hud; game.ui = { event: e => H.event(e), badge: b => H.badge(b) }
+    const c = game.open(s ?? id, true); st.dist = st.maxDist * .75; st.focus(c.map.hall[0] + 1, c.map.hall[1] + 1.6, s ? 24 : 20); hud = new Hud(game, pics, leave, jury); document.body.append(hud.el); const H = hud; game.ui = { event: e => H.event(e), badge: b => H.badge(b), news: n => H.news(n) }
     const teach = () => { if ((m.tutorial || (m.sandbox && !s)) && !progress.tutorial) tut = tutorial(H) }
-    if (!s) { game.paused = true; intro(m, () => { game.paused = false; teach() }) } else { teach(); const n = c.offline((Date.now() - s.at) / 1000); if (n) modal({ title: L('Yokluğunda', 'While you were away'), body: h('p', null, L(`Belediye boş durmadı: kasaya ${num(n)} altın girdi.`, `The town hall kept busy: ${num(n)} gold came in.`)), acts: [[L('Tamam', 'OK'), 'gold', () => audio.play('coin')]] }) } if (progress.vault) { const v = progress.vault; progress.vault = 0; c.money += v; H.toast(L(`Kasaya ${num(v)} altın eklendi`, `${num(v)} gold added`), I.coin, '', 3200, 'gold') } void game.save()
+    if (!s) { game.paused = true; intro(c, () => { game.paused = false; teach() }) } else { teach(); const n = c.offline((Date.now() - s.at) / 1000); if (n) modal({ title: L('Yokluğunda', 'While you were away'), body: h('p', null, L(`Belediye boş durmadı: kasaya ${num(n)} altın girdi.`, `The town hall kept busy: ${num(n)} gold came in.`)), acts: [[L('Tamam', 'OK'), 'gold', () => audio.play('coin')]] }) } if (progress.vault) { const v = progress.vault; progress.vault = 0; c.money += v; H.toast(L(`Kasaya ${num(v)} altın eklendi`, `${num(v)} gold added`), I.coin, '', 3200, 'gold') } void game.save()
   })
-  const jury = () => { if (!hud) return; const H = hud; H.closePanel(); H.setTool({ k: 'none' }); game.paused = true; juryScene(H, (stars, next) => { const c = game.city, was = progress.stars[c.map.id] ?? 0; c.judged = true; progress.stars[c.map.id] = Math.max(was, stars); void saveProgress(); game.paused = false; game.save(); if (next) void gelir.between().then(() => fade(() => { toMenu(); chapters(open) })) }) }
-  addEventListener('dil', () => { if (hud) { const old = hud; const ev = game.ui; old.destroy(); hud = new Hud(game, pics, leave, jury); document.body.append(hud.el); const H = hud; game.ui = { ...ev, event: e => H.event(e), badge: b => H.badge(b) } } })
+  const jury = () => { if (!hud) return; const H = hud; H.closePanel(); H.setTool({ k: 'none' }); game.paused = true; juryScene(H, (pass, next) => { const c = game.city; c.judged = true; game.paused = false; if (pass) game.promoted(); else void game.save(); H.update(); if (pass && !next) { game.paused = true; nextStage(c, () => { game.paused = false }) } if (next) void gelir.between().then(() => fade(() => { toMenu(); chapters(open) })) }) }
+  addEventListener('dil', () => { if (hud) { const old = hud; const ev = game.ui; old.destroy(); hud = new Hud(game, pics, leave, jury); document.body.append(hud.el); const H = hud; game.ui = { ...ev, event: e => H.event(e), badge: b => H.badge(b), news: n => H.news(n) } } })
   for (const e of ['pointerdown', 'touchend', 'keydown']) addEventListener(e, () => audio.unlock(), { passive: true })
   gelir.onGrant((k, n) => { audio.play('rank'); hud?.toast(k === 'vip' ? L('Başkan Üyeliğin başladı', 'Your Mayor Membership is active') : L(`Kasaya ${num(n)} altın girdi`, `${num(n)} gold added`), I.coin, '', 3600, 'gold') })
   toMenu(); game.start(); void gelir.init(game); sp.progress(.95); await wait(250); await sp.done(); if (import.meta.env.VITE_DENETIM) void import('./denetim').then(m => m.selfPlay(game, open)); if (import.meta.env.DEV) Object.assign(window, { G: { game, open, progress, get hud() { return hud }, t } })

@@ -3,17 +3,19 @@ import { BADGES } from '../badges'
 import { buzz, type Game } from '../game'
 import type { Overlay } from '../gfx/stage'
 import { L, num, t, type T2 } from '../i18n'
-import { advise, cost as tipCost, starved, type Tip } from '../sim/advice'
-import { place, roadPlan, swap, widenPlan } from '../sim/plan'
-import { FIELDS, NAMES_LVL, REASON, WHY, type Building, type Ev, type Why } from '../sim/city'
-import { AVENUE_COST, AVENUE_UNLOCK, BRIDGE_COST, CATS, DEF, DEFS, RANKS, ROAD_COST, type Cat, type Def, type Field } from '../sim/defs'
+import { advise, cost as costOfTip, starved, upgradePick, type Tip } from '../sim/advice'
+import { inWay, lay, place, planCost, roadPlan, swap, widenPlan } from '../sim/plan'
+import { type City, FIELDS, NAMES_LVL, REASON, WHY, type Building, type Ev, type Why } from '../sim/city'
+import { AVENUE_COST, AVENUE_UNLOCK, BRIDGE_COST, CATS, DEF, DEFS, RANKS, ROAD_COST, UP_GAIN, UP_KEEP, upgradable, type Cat, type Def, type Field } from '../sim/defs'
 import type { Goal } from '../sim/maps'
-import { judge, JURORS } from '../sim/jury'
+import { judge, JURORS, PASS } from '../sim/jury'
 import type { ModK, Effect } from '../sim/cards'
 import { progress, saveProgress, settings } from '../store'
 import { btn, h, icon, set } from './dom'
 import { I, type Icon } from './icons'
-import { settingsSheet } from './menu'
+import { jobText, journey, settingsSheet } from './menu'
+import { earns, idle, JOY, joy } from '../sim/gain'
+import { bonus, title, type News } from '../seviye'
 import { poor, shop } from './shop'
 import { modal, sheet } from './sheet'
 
@@ -27,12 +29,15 @@ export function goalText(g: Goal): string {
     case 'pop': return L(`${num(g.n)} nüfusa ulaş`, `Reach a population of ${num(g.n)}`); case 'happy': return L(`Memnuniyeti ${g.n} yap`, `Raise happiness to ${g.n}`)
     case 'income': return L(`Saniyede ${g.n} net gelir`, `Earn ${g.n} net per second`); case 'clean': return L(`Temiz hava ${g.n}`, `Clean air ${g.n}`); case 'flow': return L(`Trafik akışı ${g.n}`, `Traffic flow ${g.n}`)
     case 'green': return L(`Ormanı koru: ${g.n}`, `Keep the forest: ${g.n}`); case 'towers': return L(`${g.n} kule yükselt`, `Raise ${g.n} towers`); case 'roads': return L(`${g.n} karo yol çiz`, `Draw ${g.n} road tiles`)
-    case 'tourism': return L(`Turizmi ${g.n} yap`, `Raise tourism to ${g.n}`); case 'build': return `${t(DEF[g.id].name)} × ${g.n}`
+    case 'tourism': return L(`Turizmi ${g.n} yap`, `Raise tourism to ${g.n}`); case 'upgrade': return L(`Yapıları ${g.n} kez geliştir`, `Upgrade buildings ${g.n} times`); case 'build': return `${t(DEF[g.id].name)} × ${g.n}`
   }
 }
-const goalIcon = (g: Goal): Icon => ({ pop: 'people', happy: 'happy', income: 'coin', clean: 'leaf', flow: 'car', green: 'leaf', towers: 'landmark', roads: 'road', tourism: 'camera', build: 'work' } as const)[g.k]
+export const goalIcon = (g: Goal): Icon => ({ pop: 'people', happy: 'happy', income: 'coin', clean: 'leaf', flow: 'car', green: 'leaf', towers: 'landmark', roads: 'road', tourism: 'camera', upgrade: 'up', build: 'work' } as const)[g.k]
 const MOD: Record<ModK, [T2, Icon]> = { happy: [['memnuniyet', 'happiness'], 'happy'], income: [['gelir', 'income'], 'coin'], tour: [['turizm', 'tourism'], 'camera'], clean: [['temiz hava', 'clean air'], 'leaf'], traffic: [['trafik', 'traffic'], 'car'] }
 
+const fmt1 = (n: number) => n.toFixed(1).replace('.', settings.lang ? '.' : ',')
+/** saniyede altın: "+0,6/sn" */
+const perSec = (n: number) => `${n < 0 ? '−' : '+'}${fmt1(Math.abs(n))}${L('/sn', '/s')}`
 type Tab = Cat | 'oner'
 type Tool = { k: 'none' } | { k: 'place'; id: string; x: number; y: number; swap?: boolean } | { k: 'road'; kind: 1 | 2; plan?: [number, number][]; then?: string } | { k: 'bin'; sel?: { x: number; y: number } }
 export class Hud {
@@ -60,17 +65,17 @@ export class Hud {
     const c = this.c, s = c.s, { $ } = this
     set($.money, num(Math.floor(c.money))); set($.net, (s.net > -.05 ? '+' : '−') + Math.abs(s.net).toFixed(1).replace('.', settings.lang ? '.' : ',') + L('/sn', '/s')); $.net.className = s.net < -.05 ? 'neg' : ''; $.money.className = c.money < 0 ? 'neg' : ''
     set($.pop, num(Math.floor(s.pop))); set($.rank, t(RANKS[c.rank].name)); set($.happy, s.pop > .5 ? String(Math.round(s.happy)) : '–'); const f = face(s.happy); if ($.face.dataset.f !== tone(s.happy)) { $.face.dataset.f = tone(s.happy); $.face.innerHTML = f; $.face.className = 'ic ' + tone(s.happy) }
-    const sp = this.game.paused ? 'p' : String(this.game.speed); if ($.speed.dataset.s !== sp) { $.speed.dataset.s = sp; $.speed.innerHTML = ''; $.speed.append(icon(sp === 'p' ? I.pause : sp === '1' ? I.play : sp === '2' ? I.fast : I.faster)); $.speed.classList.toggle('on', sp === 'p') }
+    const sp = this.game.paused ? 'p' : String(this.game.speed); if ($.speed.dataset.s !== sp) { $.speed.dataset.s = sp; $.speed.innerHTML = ''; $.speed.append(icon(sp === 'p' ? I.pause : sp === '1' ? I.play : I.fast)); $.speed.classList.toggle('on', sp === 'p') }
     $.council.classList.toggle('hide', !c.card); document.documentElement.style.setProperty('--bh', (this.el.querySelector('.bottom') as HTMLElement).offsetHeight + 'px'); this.goals(); this.alerts(); this.afford()
     if (this.tool.k === 'place') this.barState(); this.panel?.update?.()
     const day = this.game.stage.day, st = this.game.stage; audio.mood(day < .25 || day > .8 ? 1 : 0, Math.max(0, 1 - st.dist / 45))
   }
-  private cycle() { audio.play('tap'); const g = this.game; if (g.paused) { g.paused = false; g.speed = 1 } else if (g.speed === 1) g.speed = 2; else if (g.speed === 2) g.speed = 4; else g.paused = true; this.update(); this.toast(g.paused ? L('Zaman durdu', 'Paused') : L(`Hız ×${g.speed}`, `Speed ×${g.speed}`), I.play, '', 900) }
+  private cycle() { audio.play('tap'); const g = this.game; if (g.paused) { g.paused = false; g.speed = 1 } else if (g.speed === 1) g.speed = 2; else g.paused = true; this.update(); this.toast(g.paused ? L('Zaman durdu', 'Paused') : L(`Hız ×${g.speed}`, `Speed ×${g.speed}`), I.play, '', 900) }
   private goals() {
-    const c = this.c, { $ } = this, free = !!c.map.sandbox
-    const key = c.done.join() + c.judged + settings.lang + (free ? JSON.stringify(c.goals) : ''); if ($.goals.dataset.k !== key) {
+    const c = this.c, { $ } = this, free = c.endless
+    const key = c.stage + c.done.join() + c.judged + settings.lang + (free ? JSON.stringify(c.goals) : ''); if ($.goals.dataset.k !== key) {
       $.goals.dataset.k = key; $.goals.innerHTML = ''; const n = c.done.filter(Boolean).length
-      const head = h('button.g-head', { onclick: () => { $.goals.classList.toggle('all'); audio.play('tap') }, type: 'button' }, icon(I.star), h('b', null, free ? L('Görevler', 'Tasks') : c.finished ? L('Hedefler tamam', 'Goals complete') : L('Hedefler', 'Goals')), h('small', null, free ? L(`${c.tasks} bitti`, `${c.tasks} done`) : `${n}/${c.done.length}`)); $.goals.append(head)
+      const head = h('button.g-head', { onclick: () => { $.goals.classList.toggle('all'); audio.play('tap') }, type: 'button' }, icon(I.star), h('b', null, free ? L('Görevler', 'Tasks') : c.finished ? L('Hedefler tamam', 'Goals complete') : L(`${c.stage + 1}. aşama`, `Stage ${c.stage + 1}`)), h('small', null, free ? L(`${c.tasks} bitti`, `${c.tasks} done`) : `${n}/${c.done.length}`)); $.goals.append(head)
       if (c.finished) $.goals.append(btn('gold.sm', c.judged ? L('Jüriyi yeniden çağır', 'Call the jury again') : L('Jüriyi çağır', 'Call the jury'), I.jury, () => this.onJury()))
       for (const i of c.activeGoals()) { const g = c.goals[i]; $.goals.append(h('div.goal', { 'data-i': i }, icon(I[goalIcon(g)]), h('span', null, h('em', null, goalText(g) + (free ? ` · +${num(c.reward(i))}` : '')), h('u', null, h('i')))) ) }
     }
@@ -81,19 +86,22 @@ export class Hud {
     const c = this.c, s = c.s, a: [string, Icon, string, string, () => void][] = []
     const fire = c.list.find(b => b.fire); if (fire) a.push(['fire', 'fire', L('Yangın! Dokunarak söndür', 'Fire! Tap to put it out'), 'bad', () => this.game.stage.focus(fire.x + .5, fire.y + .5, 13)])
     const cut = c.list.find(b => !b.link); if (cut) a.push(['cut', 'road', L('Bu yapıya yol lazım', 'This building needs a road'), 'mid', () => this.game.stage.focus(cut.x + .5, cut.y + .5, 14)])
-    const tips = this.tips(3), tip = tips.find(x => !tips[0].bad && x.id === this.shown && tipCost(x.id) <= c.money) ?? tips[0], act = (x: Tip) => () => { if (tipCost(x.id) > c.money && DEF[x.id]) this.broke(DEF[x.id].cost); else this.take(x.id) }, say = (x: Tip) => x.id === 'bulvar' ? L('Yolu genişlet', 'Widen the road') : x.id === 'yol' ? L('Yolu uzat', 'Extend the road') : `${t(DEF[x.id].name)} ${L('kur', '')}`.trim()
+    const tips = this.tips(3), tipCost = (id: string) => costOfTip(c, id), tip = tips.find(x => !tips[0].bad && x.id === this.shown && tipCost(x.id) <= c.money) ?? tips[0], act = (x: Tip) => () => { if (tipCost(x.id) > c.money && DEF[x.id]) this.broke(tipCost(x.id)); else this.take(x.id) }, say = (x: Tip) => x.id === 'bulvar' ? L('Yolu genişlet', 'Widen the road') : x.id === 'yol' ? L('Yolu uzat', 'Extend the road') : x.id === 'gelistir' ? L('Bir yapıyı geliştir', 'Upgrade a building') : `${t(DEF[x.id].name)} ${L('kur', '')}`.trim()
     this.shown = tip?.id ?? ''; if (tip?.bad) a.push([tip.id + '!', 'info', `${t(tip.why)}: ${say(tip)}`, 'bad', act(tip)])
     if (s.pop > 60 && s.flow < 65 && tip?.id !== 'bulvar') a.push(['jam', 'car', L('Yollar tıkalı, göster', 'Roads are jammed, show me'), 'mid', () => this.setLayer('traffic')])
     if (s.net < -.3 && s.pop > 10) a.push(['net', 'coin', L('Kent zarar ediyor', 'The city is losing money'), 'mid', () => this.cityPanel('budget')])
-    if (tip && !tip.bad && !this.teaching && tipCost(tip.id) <= c.money) a.push([tip.id, DEF[tip.id] ? 'info' : 'road', `${DEF[tip.id] ? L('Öneri', 'Tip') : t(tip.why)}: ${say(tip)}`, 'tip', act(tip)])
-    const one = this.tool.k === 'none' && !this.cat ? a[0] : undefined, k = (one?.[0] ?? '') + settings.lang; if (k === this.alertKey) return; this.alertKey = k; this.$.alerts.innerHTML = ''; if (!one) return; const [key, ic, tx, cl, fn] = one, pic = this.pics[key.replace('!', '')]
+    if (tip && !tip.bad && !this.teaching && tipCost(tip.id) <= c.money) a.push([tip.id, DEF[tip.id] ? 'info' : tip.id === 'gelistir' ? 'up' : 'road', `${DEF[tip.id] ? L('Öneri', 'Tip') : t(tip.why)}: ${say(tip)}`, 'tip', act(tip)])
+    // pahalı hedef: ne için biriktirdiğini bilsin
+    const goal = c.activeGoals().map(i => c.goals[i]).find(g => g.k === 'build' && c.goalValue(g) < g.n && c.unlocked(g.id) && c.price(g.id) > c.money)
+    if (goal?.k === 'build' && !this.teaching) { const need = c.price(goal.id), pc = Math.max(0, Math.floor(c.money / need * 20) * 5); a.push([`${goal.id}#${pc}`, 'coin', L(`${t(DEF[goal.id].name)} için biriktir: %${pc}`, `Save for ${t(DEF[goal.id].name)}: ${pc}%`), 'tip', () => this.toast(L(`${num(need)} altın gerekiyor`, `You need ${num(need)} gold`), I.coin, '', 2200)]) }
+    const one = this.tool.k === 'none' && !this.cat ? a[0] : undefined, k = (one?.[0] ?? '') + settings.lang; if (k === this.alertKey) return; this.alertKey = k; this.$.alerts.innerHTML = ''; if (!one) return; const [key, ic, tx, cl, fn] = one, pic = this.pics[key.replace(/[!#].*/, '')]
     this.$.alerts.append(h('button.alert.' + cl, { onclick: () => { audio.play('tap'); fn() }, type: 'button' }, pic ? h('img', { src: pic, alt: '' }) : icon(I[ic]), h('span', null, tx), icon(I.next)))
   }
   toast(text: string, svg: string | null, img = '', ms = 2800, cls = '') { const box = this.$.toasts; while (box.children.length > 2) box.firstElementChild!.remove(); const e = h('div.toast' + (cls ? '.' + cls : ''), null, img ? h('img', { src: img, alt: '' }) : svg ? icon(svg) : null, h('span', null, text)); box.append(e); setTimeout(() => { e.classList.add('bye'); setTimeout(() => e.remove(), 300) }, ms) }
   event(e: Ev) {
     const c = this.c
-    if (e.k === 'goal') { audio.play('goal'); buzz('ok'); this.game.stage.fireworks(4); this.toast(L(`${c.map.sandbox ? 'Görev' : 'Hedef'} tamam! +${num(e.n)}`, `${c.map.sandbox ? 'Task' : 'Goal'} complete! +${num(e.n)}`), I.star, '', 3200, 'gold') }
-    if (e.k === 'goals') { audio.play('rank'); this.game.stage.fireworks(14); this.game.save(); setTimeout(() => modal({ title: L('Bütün hedefler tamam!', 'All goals complete!'), body: h('p', null, L('Kent hazır. Şimdi söz jüride: üç emu, üç ayrı göz ve hiç acımayan puanlar. Kenti biraz daha güzelleştirip öyle de çağırabilirsin.', 'The city is ready. Now it is up to the jury: three emus, three points of view and merciless scores. You can also polish the city a little first.')), acts: [[L('Biraz daha', 'Not yet'), 'ghost', () => {}], [L('Jüriyi çağır', 'Call the jury'), 'gold', () => this.onJury()]] }), 1400) }
+    if (e.k === 'goal') { audio.play('goal'); buzz('ok'); this.game.stage.fireworks(4); this.toast(L(`${c.endless ? 'Görev' : 'Hedef'} tamam! +${num(e.n)}`, `${c.endless ? 'Task' : 'Goal'} complete! +${num(e.n)}`), I.star, '', 3200, 'gold') }
+    if (e.k === 'goals') { audio.play('rank'); this.game.stage.fireworks(14); this.game.save(); setTimeout(() => modal({ title: L(`${c.stage + 1}. aşama tamam!`, `Stage ${c.stage + 1} complete!`), body: h('p', null, L(`Şimdi söz jüride: üç emu, üç ayrı göz ve hiç acımayan puanlar. Geçmek için ortalama ${fmt1(PASS[c.stage])} gerek. Önce kenti biraz daha güzelleştirebilirsin.`, `Now it is up to the jury: three emus, three points of view and merciless scores. You need an average of ${fmt1(PASS[c.stage])} to pass. You can polish the city a little first.`)), acts: [[L('Biraz daha', 'Not yet'), 'ghost', () => {}], [L('Jüriyi çağır', 'Call the jury'), 'gold', () => this.onJury()]] }), 1400) }
     if (e.k === 'unlock') { audio.play('coin'); this.toast(L('Yeni yapı: ', 'New building: ') + t(DEF[e.id].name), null, this.pics[e.id]); this.renderDock() }
     if (e.k === 'rank') { audio.play('rank'); this.game.stage.fireworks(6); this.banner(t(RANKS[e.i].name), L('Kentin artık bir', 'Your city is now a')) }
     if (e.k === 'card') { audio.play('card'); this.toast(L('Meclis toplandı, seni bekliyor', 'The council is waiting for you'), I.council) }
@@ -101,7 +109,17 @@ export class Hud {
     if (e.k === 'aid') this.toast(L(`Belediyeler birliğinden destek: +${e.n}`, `Aid from the union of cities: +${e.n}`), I.coin, '', 4000, 'gold'); if (e.k === 'poor') this.toast(t(REASON.money), I.coin, '', 1800, 'red')
   }
   badge(id: string) { const b = BADGES.find(b => b.id === id)!; audio.play('star'); this.toast(L('Rozet: ', 'Badge: ') + t(b.name), I[b.ic], '', 3800, 'gold') }
-  private banner(big: string, small: string) { const e = h('div.banner', null, h('small', null, small), h('b', null, big)); this.el.append(e); setTimeout(() => e.remove(), 3200) }
+  /** seviye, günün işi ve gün sonu haberleri */
+  news(n: News) {
+    const gold = `+${num(n.gold)}`
+    if (n.k === 'level') { audio.play('rank'); buzz('ok'); this.game.stage.fireworks(6); this.banner(L(`Seviye ${n.n}`, `Level ${n.n}`), t(title(n.n))); this.toast(L(`${gold} altın, kalıcı gelir artık %${Math.round(bonus(n.n) * 100)}`, `${gold} gold, permanent income now +${Math.round(bonus(n.n) * 100)}%`), I.coin, '', 4200, 'gold') }
+    if (n.k === 'job') { audio.play('goal'); buzz('ok'); this.toast(L(`Günün işi bitti: ${jobText(n.job!, n.n)} ${gold}`, `Daily job done: ${jobText(n.job!, n.n)} ${gold}`), I.check, '', 3800, 'gold') }
+    if (n.k === 'day') { audio.play('star'); this.game.stage.fireworks(8); this.toast(L(`Bugünün bütün işleri tamam! ${gold}`, `All of today's jobs are done! ${gold}`), I.medal, '', 4600, 'gold') }
+  }
+  private freeAt = 0
+  /** Kutlama yazıları üst üste binmez, sırayla çıkar. */
+  private banner(big: string, small: string) { const now = performance.now(), late = this.freeAt - now; if (late > 0) { this.freeAt += 3300; setTimeout(() => { if (this.el.isConnected) this.flag(big, small) }, late); return } this.freeAt = now + 3300; this.flag(big, small) }
+  private flag(big: string, small: string) { const e = h('div.banner', null, h('small', null, small), h('b', null, big)); this.el.append(e); setTimeout(() => e.remove(), 3200) }
 
   // ---- alt çubuk
   private renderDock() {
@@ -124,7 +142,7 @@ export class Hud {
   private renderTray() {
     const { $ } = this, c = this.c, x = $.tray.querySelector('.cards')?.scrollLeft ?? 0, y = $.tray.querySelector('.cats')?.scrollLeft ?? 0; $.tray.innerHTML = ''; $.tray.classList.add('open'); const cards = h('div.cards')
     const card = (id: string, name: string, cost: string, lock: string | null, pic: HTMLElement, fn: () => void, n: number) => h('button.card' + (lock ? '.lock' : ''), { onclick: () => { if (lock) { audio.play('bad'); this.toast(lock, I.lock, '', 2000); return } if (n > c.money) { this.broke(n); return } audio.play('open'); fn() }, type: 'button', 'data-id': id, 'data-cost': n }, pic, h('b', null, name), h('small', null, lock ? icon(I.lock) : n ? icon(I.coin) : null, cost))
-    const build = (d: Def, why?: string) => { const un = c.unlocked(d.id), own = d.unique && c.list.some(b => b.id === d.id), need = d.unlock - c.map.head, k = card(d.id, t(d.name), un ? num(d.cost) : num(need), un ? own ? t(REASON.unique) : null : L(`${num(need)} nüfusta açılır`, `Unlocks at ${num(need)} residents`), h('img.pic', { src: this.pics[d.id], alt: '', draggable: 'false' }), () => this.begin(d.id), d.cost); if (!un) k.querySelector('small')!.append(icon(I.people)); if (why) k.append(h('em.cwhy', null, why)); else if (un && !this.seenNew.has(d.id)) k.append(h('i.new', null, L('yeni', 'new'))); return k }
+    const build = (d: Def, why?: string) => { const un = c.unlocked(d.id), own = d.unique && c.list.some(b => b.id === d.id), need = d.unlock - c.map.head, k = card(d.id, t(d.name), un ? num(c.price(d.id)) : num(need), un ? own ? t(REASON.unique) : null : L(`${num(need)} nüfusta açılır`, `Unlocks at ${num(need)} residents`), h('img.pic', { src: this.pics[d.id], alt: '', draggable: 'false' }), () => this.begin(d.id), c.price(d.id)); if (!un) k.querySelector('small')!.append(icon(I.people)); k.querySelector('b')!.after(this.gives(d)); if (why) k.append(h('em.cwhy', null, why)); else if (un && !this.seenNew.has(d.id)) k.append(h('i.new', null, L('yeni', 'new'))); return k }
     const p = (k: number) => h('div.pic.road' + k, { html: `<svg viewBox="0 0 60 44"><path d="M4 40 22 4h16l18 36z" fill="#5E6B73" stroke="#FFF4DC" stroke-width="3" stroke-linejoin="round"/>${k === 2 ? '<path d="M28.500 6 26 38M31.500 6 34 38" stroke="#F0A92C" stroke-width="2"/><path d="M22 12 14 36M38 12l8 24" stroke="#fff" stroke-width="1.600" stroke-dasharray="4 4"/>' : '<path d="M30 6v32" stroke="#fff" stroke-width="2.600" stroke-dasharray="6 5"/>'}</svg>` })
     if (this.cat === 'yol') {
       cards.append(card('yol1', L('Yol', 'Road'), String(ROAD_COST), null, p(1), () => this.setTool({ k: 'road', kind: 1 }), ROAD_COST)); if (c.avenue) cards.append(card('yol2', L('Bulvar', 'Avenue'), String(AVENUE_COST), null, p(2), () => this.setTool({ k: 'road', kind: 2 }), AVENUE_COST))
@@ -132,7 +150,7 @@ export class Hud {
     } else {
       const chip = (k: Tab, n: string) => h('button.cat' + (this.cat === k ? '.on' : ''), { type: 'button', 'data-tab': k, onclick: () => { audio.play('tap'); this.openCat(k) } }, n)
       const cats = h('div.cats', null, chip('oner', L('Önerilen', 'Suggested')), ...CATS.filter(k => k.id !== 'yol' && DEFS.some(d => d.cat === k.id && d.id !== 'belediye' && c.unlocked(d.id))).map(k => chip(k.id, t(k.name)))); $.tray.append(cats); requestAnimationFrame(() => { cats.scrollLeft = y; const on = cats.querySelector<HTMLElement>('.on'); if (on && (on.offsetLeft + on.offsetWidth > cats.scrollLeft + cats.clientWidth || on.offsetLeft < cats.scrollLeft)) cats.scrollLeft = on.offsetLeft - 40 })
-      if (this.cat === 'oner') { const tips = this.want ? [{ id: this.want, why: ['Şimdi bu', 'This one'] as T2, bad: false }] : this.tips(6); cards.append(...tips.map(x => { if (DEF[x.id]) return build(DEF[x.id], t(x.why)); const k = card(x.id, x.id === 'bulvar' ? L('Yolu genişlet', 'Widen road') : L('Yolu uzat', 'Extend road'), L('çizimi hazır', 'ready to go'), null, p(x.id === 'bulvar' ? 2 : 1), () => this.take(x.id), 0); k.append(h('em.cwhy', null, t(x.why))); return k })) }
+      if (this.cat === 'oner') { const tips = this.want ? [{ id: this.want, why: ['Şimdi bu', 'This one'] as T2, bad: false }] : this.tips(6); cards.append(...tips.map(x => { if (DEF[x.id]) return build(DEF[x.id], t(x.why)); if (x.id === 'gelistir') { const b = c.get(x.uid!)!, k = card(x.id, L(`${t(DEF[b.id].name)}: geliştir`, `Upgrade: ${t(DEF[b.id].name)}`), num(c.upPrice(b)), null, h('img.pic', { src: this.pics[b.id], alt: '', draggable: 'false' }), () => this.take(x.id), c.upPrice(b)); k.append(h('em.cwhy', null, t(x.why))); return k } const k = card(x.id, x.id === 'bulvar' ? L('Yolu genişlet', 'Widen road') : L('Yolu uzat', 'Extend road'), L('çizimi hazır', 'ready to go'), null, p(x.id === 'bulvar' ? 2 : 1), () => this.take(x.id), 0); k.append(h('em.cwhy', null, t(x.why))); return k })) }
       else { const all = DEFS.filter(d => d.cat === this.cat && d.id !== 'belediye'), next = all.filter(d => !c.unlocked(d.id)).sort((a, b) => a.unlock - b.unlock)[0]; cards.append(...all.filter(d => c.unlocked(d.id)).map(d => build(d)), ...(next ? [build(next)] : [])) }
     }
     $.tray.append(cards); cards.scrollLeft = x; this.afford()
@@ -146,17 +164,17 @@ export class Hud {
   }
   /** Öneriyi uygular: yapı için yer seçer, yol işi için çizimi hazırlar. */
   take(id: string) {
-    if (DEF[id]) { this.begin(id); return } const c = this.c, s = this.game.stage, plan = id === 'bulvar' ? widenPlan(c) : roadPlan(c, 'ev', s.tx - .5, s.tz - .5)
+    if (DEF[id]) { this.begin(id); return } if (id === 'gelistir') { const b = upgradePick(this.c); if (b) { this.closeTray(); this.building(b) } return } const c = this.c, s = this.game.stage, plan = id === 'bulvar' ? widenPlan(c) : roadPlan(c, 'ev', s.tx - .5, s.tz - .5)
     if (plan) this.showPlan(plan, id === 'bulvar' ? 2 : 1); else this.openCat('yol')
   }
   private hideTray() { this.cat = null; this.$.tray.innerHTML = ''; this.$.tray.classList.remove('open') }
   private showPlan(plan: [number, number][], kind: 1 | 2, then?: string) { const s = this.game.stage, m = plan[plan.length >> 1]; this.hideTray(); this.setTool({ k: 'road', kind, plan, then }); s.focus(m[0] + .5, m[1] + .5, Math.min(s.dist, 22)); this.drawPlan(plan, kind) }
-  private drawPlan(cells: [number, number][], kind: 1 | 2) { const c = this.c; let cost = 0, ok = true; this.game.stage.path(cells.map(([i, j]) => { const k = c.roadCost(i, j, kind); if (k < 0 || cost + Math.max(0, k) > c.money) ok = false; else cost += k; return [i, j, ok] as [number, number, boolean] })); set(this.$.bar.querySelector<HTMLElement>('.p-cost')!, num(cost)) }
+  private drawPlan(cells: [number, number][], kind: 1 | 2) { const c = this.c; let cost = 0, ok = true; this.game.stage.path(cells.map(([i, j]) => { const k = planCost(c, i, j, kind); if (k < 0 || cost + Math.max(0, k) > c.money) ok = false; else cost += k; return [i, j, ok] as [number, number, boolean] })); set(this.$.bar.querySelector<HTMLElement>('.p-cost')!, num(cost)) }
   /** Uygun yer yoksa önce yolu uzatmayı önerir. */
   /** Elektriksiz ya da susuz eve kimse taşınmaz: ev kurdurmaz, eksik yapıyı önerir. */
   private dry(id: string) {
     const n = starved(this.c, id); if (!n) return false; const d = DEF[n.id], power = n.k === 'power'; audio.play('bad'); buzz('warn'); if (this.tool.k !== 'none') this.setTool({ k: 'none' })
-    modal({ title: power ? L('Elektrik yetmiyor', 'Not enough power') : L('Su yetmiyor', 'Not enough water'), body: h('p', null, power ? L('Yeni eve elektrik kalmadı. Elektriksiz eve kimse taşınmaz, vergi de gelmez.', 'There is no power left for a new home. Nobody moves in without it, so there is no tax either.') : L('Yeni eve su kalmadı. Susuz eve kimse taşınmaz, vergi de gelmez.', 'There is no water left for a new home. Nobody moves in without it, so there is no tax either.')), acts: [[L('Sonra', 'Later'), 'ghost', () => {}], [`${t(d.name)} · ${num(d.cost)}`, 'gold', () => { if (d.cost > this.c.money) this.broke(d.cost); else this.begin(n.id) }]] }); return true
+    modal({ title: power ? L('Elektrik yetmiyor', 'Not enough power') : L('Su yetmiyor', 'Not enough water'), body: h('p', null, power ? L('Yeni eve elektrik kalmadı. Elektriksiz eve kimse taşınmaz, vergi de gelmez.', 'There is no power left for a new home. Nobody moves in without it, so there is no tax either.') : L('Yeni eve su kalmadı. Susuz eve kimse taşınmaz, vergi de gelmez.', 'There is no water left for a new home. Nobody moves in without it, so there is no tax either.')), acts: [[L('Sonra', 'Later'), 'ghost', () => {}], [`${t(d.name)} · ${num(this.c.price(d.id))}`, 'gold', () => { if (this.c.price(d.id) > this.c.money) this.broke(this.c.price(d.id)); else this.begin(n.id) }]] }); return true
   }
   begin(id: string, x = this.game.stage.tx - .5, y = this.game.stage.tz - .5) {
     if (this.dry(id)) return
@@ -168,30 +186,37 @@ export class Hud {
   /** kurulmasının önündeki engel; küçük evin yerine kurulacaksa yalnız para sorulur */
   private block(tl: { id: string; x: number; y: number; swap?: boolean }) { const why = this.c.check(tl.id, tl.x, tl.y); return tl.swap && why !== 'lock' && why !== 'unique' ? this.c.money < this.c.costOf(tl.id, tl.x, tl.y) ? 'money' as const : null : why }
   private confirm() {
-    const tl = this.tool; if (tl.k !== 'place') return; const c = this.c, d = DEF[tl.id], why = this.block(tl); if (why === 'money') { this.broke(d.cost); return } if (why) { audio.play('bad'); buzz('warn'); this.toast(t(REASON[why]), I.info, '', 1700); return }
+    const tl = this.tool; if (tl.k !== 'place') return; const c = this.c, d = DEF[tl.id], why = this.block(tl); if (why === 'money') { this.broke(c.costOf(tl.id, tl.x, tl.y)); return } if (why) { audio.play('bad'); buzz('warn'); this.toast(t(REASON[why]), I.info, '', 1700); return }
     if (tl.swap) { swap(c, tl.id, tl.x, tl.y); buzz('medium'); this.game.flush(); this.setTool({ k: 'none' }); this.update(); return }
     if (this.dry(tl.id)) return; c.place(tl.id, tl.x, tl.y); buzz('medium'); this.game.flush(); this.update()
-    if (d.unique || c.money < d.cost) { this.setTool({ k: 'none' }); this.openCat(this.lastCat); return } if (this.dry(tl.id)) return; const go = place(c, tl.id, tl.x, tl.y); if (go?.k !== 'site') { if (go?.k === 'road') this.showPlan(go.cells, 1, tl.id); else { this.setTool({ k: 'none' }); this.openCat(this.lastCat) } return } const [x, y] = go.at; this.tool = { k: 'place', id: tl.id, x, y }; this.game.stage.setGhost(tl.id, x, y, !c.check(tl.id, x, y)); this.barState()
+    if (d.unique || c.money < c.price(d.id)) { this.setTool({ k: 'none' }); this.openCat(this.lastCat); return } if (this.dry(tl.id)) return; const go = place(c, tl.id, tl.x, tl.y); if (go?.k !== 'site') { if (go?.k === 'road') this.showPlan(go.cells, 1, tl.id); else { this.setTool({ k: 'none' }); this.openCat(this.lastCat) } return } const [x, y] = go.at; this.tool = { k: 'place', id: tl.id, x, y }; this.game.stage.setGhost(tl.id, x, y, !c.check(tl.id, x, y)); this.barState()
   }
   private bar() {
     const b = this.$.bar, tl = this.tool; b.innerHTML = ''; const no = btn('round.no', '', I.close, () => { audio.play('tap'); const cat = tl.k === 'place' ? DEF[tl.id].cat : tl.k === 'road' ? 'yol' : null; this.setTool({ k: 'none' }); if (cat) this.openCat(tl.k === 'place' ? this.lastCat : 'yol') }, L('Vazgeç', 'Cancel'))
-    if (tl.k === 'place') { const d = DEF[tl.id]; b.append(no, h('img.pic', { src: this.pics[d.id], alt: '' }), h('div.p-info', null, h('b', null, t(d.name)), h('div.chips', null, ...this.chips(d)), h('small.p-state')), btn('round.yes', '', I.check, () => this.confirm(), L('Kur', 'Build'))); this.barState() }
-    else if (tl.k === 'road' && tl.plan) b.append(no, h('div.p-info', null, h('b', null, tl.kind === 2 ? L('Yolu genişlet', 'Widen the road') : L('Yolu uzat', 'Extend the road')), h('small.p-state', null, tl.kind === 2 ? L('En sıkışık yeri işaretledim. Onayla, bulvar olsun.', 'I marked the busiest stretch. Confirm to make it an avenue.') : L('Yer açmak için çizdim. Onayla ya da kendin çiz.', 'I drew this to make room. Confirm, or draw your own.'))), h('span.p-cost'), btn('round.yes', '', I.check, () => this.lay(), L('Onayla', 'Confirm')))
+    if (tl.k === 'place') { const d = DEF[tl.id]; b.append(no, h('img.pic', { src: this.pics[d.id], alt: '' }), h('div.p-info', null, h('b', null, t(d.name)), h('small.p-state')), btn('round.yes', '', I.check, () => this.confirm(), L('Kur', 'Build')), h('div.p-gain', null, h('div.chips', null, ...this.chips(d)), h('small.p-note'))); this.barState() }
+    else if (tl.k === 'road' && tl.plan) b.append(no, h('div.p-info', null, h('b', null, tl.kind === 2 ? L('Yolu genişlet', 'Widen the road') : L('Yolu uzat', 'Extend the road')), h('small.p-state', null, tl.kind === 2 ? L('En sıkışık yeri işaretledim. Onayla, bulvar olsun.', 'I marked the busiest stretch. Confirm to make it an avenue.') : inWay(this.c, tl.plan) ? L(`Boş araziye geçit açar; önündeki ${inWay(this.c, tl.plan)} yapı kalkar.`, `Opens a way to free land; removes ${inWay(this.c, tl.plan)} building(s) in the way.`) : L('Yer açmak için çizdim. Onayla ya da kendin çiz.', 'I drew this to make room. Confirm, or draw your own.'))), h('span.p-cost'), btn('round.yes', '', I.check, () => this.lay(), L('Onayla', 'Confirm')))
     else if (tl.k === 'road') b.append(no, h('div.p-info', null, h('b', null, tl.kind === 2 ? L('Bulvar çiz', 'Draw an avenue') : L('Yol çiz', 'Draw a road')), h('small.p-state', null, L('Sürükle ve bırak. İki parmakla kaydır.', 'Drag and release. Pan with two fingers.'))), h('span.p-cost'))
     else if (tl.k === 'bin') b.append(no, h('div.p-info', null, h('b', null, L('Yıkım', 'Demolish')), h('small.p-state', null, L('Yıkmak istediğin yola ya da yapıya dokun.', 'Tap the road or building you want to remove.'))))
   }
   /** hazır yol çizimini döşer; bir yapı bekliyorsa ona geçer */
   private lay() {
-    const tl = this.tool, c = this.c; if (tl.k !== 'road' || !tl.plan) return; const need = tl.plan.reduce((a, [x, y]) => a + Math.max(0, c.roadCost(x, y, tl.kind)), 0); if (need > c.money) { this.broke(need); return }
-    c.drawRoad(tl.plan, tl.kind); audio.play('road'); buzz('medium'); this.game.flush(); this.setTool({ k: 'none' }); this.update(); if (tl.then) this.begin(tl.then, ...tl.plan[tl.plan.length - 1])
+    const tl = this.tool, c = this.c; if (tl.k !== 'road' || !tl.plan) return; const need = tl.plan.reduce((a, [x, y]) => a + Math.max(0, planCost(c, x, y, tl.kind)), 0); if (need > c.money) { this.broke(need); return }
+    lay(c, tl.plan, tl.kind); audio.play('road'); buzz('medium'); this.game.flush(); this.setTool({ k: 'none' }); this.update(); if (tl.then) this.begin(tl.then, ...tl.plan[tl.plan.length - 1])
+  }
+  /** Kartın altındaki tek satır: bu yapı en çok ne getirir? */
+  private gives(d: Def) {
+    const n = earns(this.c, d), f = d.cover && (Object.keys(d.cover)[0] as Field)
+    const [ic, v]: [Icon, string] = d.cap ? ['people', L(`+${d.cap[0]} kişi`, `+${d.cap[0]} people`)] : d.power! > 0 ? ['power', L(`+${d.power} elektrik`, `+${d.power} power`)] : d.water! > 0 ? ['water', L(`+${d.water} su`, `+${d.water} water`)]
+      : d.cat === 'is' ? ['coin', perSec(n)] : d.cat === 'simge' && d.tourism ? ['camera', L(`+${d.tourism} turizm`, `+${d.tourism} tourism`)] : joy(d) ? ['happy', L(`+${joy(d)} mutluluk`, `+${joy(d)} mood`)] : f ? ['fire', L('yangın söner', 'stops fires')] : ['leaf', L('temiz hava', 'clean air')]
+    return h('i.chip.good.cgain', null, icon(I[ic]), v)
   }
   private chips(d: Def) {
     const o: HTMLElement[] = [], add = (ic: Icon, v: string, cl = '') => o.push(h('i.chip' + (cl ? '.' + cl : ''), null, icon(I[ic]), v)); const pm = (v: number) => (v > 0 ? '+' : '−') + num(Math.abs(v))
-    if (d.cap) add('people', num(d.cap[0])); if (d.jobs) add('work', num(d.jobs)); if (d.power) add('power', pm(d.power), d.power > 0 ? 'good' : ''); if (d.water) add('water', pm(d.water), d.water > 0 ? 'good' : ''); if (d.tourism) add('camera', '+' + d.tourism, 'good'); if (d.pollution) add('smoke', '+' + d.pollution, 'bad'); if (d.clean && d.clean > 1) add('leaf', '+' + d.clean, 'good'); if (d.cover) for (const f in d.cover) add(FIELD_NAME[f as Field][1], L('alan ', 'area ') + d.cover[f as Field]!, 'good'); return o
+    const n = earns(this.c, d); if (d.cap) add('people', L(`+${num(d.cap[0])} kişi`, `+${num(d.cap[0])} people`), 'good'); if (Math.abs(n) >= .05) add('coin', n > 0 && (d.cap || d.jobs) ? L(`dolunca ${perSec(n)}`, `${perSec(n)} when full`) : perSec(n), n > 0 ? 'good' : 'bad'); if (d.jobs) add('work', L(`${num(d.jobs)} iş`, `${num(d.jobs)} jobs`), 'good'); if (d.power) add('power', d.power > 0 ? L(`+${d.power} elektrik, ${d.power} küçük eve yeter`, `+${d.power} power, enough for ${d.power} small homes`) : L(`${pm(d.power)} elektrik`, `${pm(d.power)} power`), d.power > 0 ? 'good' : ''); if (d.water) add('water', d.water > 0 ? L(`+${d.water} su, ${d.water} küçük eve yeter`, `+${d.water} water, enough for ${d.water} small homes`) : L(`${pm(d.water)} su`, `${pm(d.water)} water`), d.water > 0 ? 'good' : ''); if (d.tourism) add('camera', L(`+${d.tourism} turizm`, `+${d.tourism} tourism`), 'good'); if (d.pollution) add('smoke', L(`+${d.pollution} kirlilik`, `+${d.pollution} pollution`), 'bad'); if (d.clean && d.clean > 1) add('leaf', L(`+${d.clean} temiz hava`, `+${d.clean} clean air`), 'good'); if (d.cover) for (const f in d.cover) add(FIELD_NAME[f as Field][1], `${t(FIELD_NAME[f as Field][0])}: ${JOY[f as Field] ? L(`+${JOY[f as Field]} mutluluk, `, `+${JOY[f as Field]} mood, `) : ''}${d.cover[f as Field]} ${L('karo', 'tiles')}`, 'good'); return o
   }
   private barState() {
     const tl = this.tool; if (tl.k !== 'place') return; const c = this.c, d = DEF[tl.id], why = this.block(tl), e = this.$.bar.querySelector<HTMLElement>('.p-state'); if (!e) return; const n = this.game.stage.reach(tl.id, tl.x, tl.y).length
-    set(e, why ? t(REASON[why]) : tl.swap ? L('Boş yer yok: küçük evin yerine kurulur', 'No free spot: replaces a small house') : num(c.costOf(tl.id, tl.x, tl.y)) + L(' altın', ' gold') + (d.cover ? L(` · ${n} konuta ulaşır`, ` · reaches ${n} homes`) : d.pollution && n ? L(` · ${n} konutu kirletir!`, ` · pollutes ${n} homes!`) : '')); e.classList.toggle('neg', !!why || !!(d.pollution && n)); this.$.bar.querySelector('.yes')!.classList.toggle('off', !!why); this.game.stage.setGhost(tl.id, tl.x, tl.y, !why)
+    set(e, why ? t(REASON[why]) : tl.swap ? L('Boş yer yok: evin yerine kurulur', 'No free spot: replaces a home') : num(c.costOf(tl.id, tl.x, tl.y)) + L(' altın', ' gold') + (d.cover ? L(` · ${n} konuta ulaşır`, ` · reaches ${n} homes`) : d.pollution && n ? L(` · ${n} konutu kirletir!`, ` · pollutes ${n} homes!`) : '')); e.classList.toggle('neg', !!why || !!(d.pollution && n)); const no = earns(c, d) > 0 ? idle(c, d) : 0, q = this.$.bar.querySelector<HTMLElement>('.p-note'); if (q) { set(q, d.id === 'ev' ? L(`Mutlu olursa apartmanda ${d.cap![1]}, kulede ${d.cap![2]} kişi olur.`, `Happy homes grow to ${d.cap![1]}, then ${d.cap![2]} residents.`) : no ? L(`${no} işe çalışan yok: tam kazanç için konut kur.`, `${no} jobs have no workers: build homes for full income.`) : t(d.desc)); q.classList.toggle('neg', !!no) } this.$.bar.querySelector('.yes')!.classList.toggle('off', !!why); this.game.stage.setGhost(tl.id, tl.x, tl.y, !why)
   }
   private onPaint(p: 'start' | 'move' | 'end', x: number, y: number) {
     const tl = this.tool; if (tl.k !== 'road') return; const c = this.c, s = this.game.stage
@@ -217,7 +242,7 @@ export class Hud {
     this.closePanel(); this.sel = b; const c = this.c, d = DEF[b.id], s = this.game.stage; s.select(b); s.focus(b.x + d.size / 2, b.y + d.size / 2 + s.dist * .06, Math.min(s.dist, 26))
     const body = h('div.binfo'), name = () => d.id === 'ev' ? t(NAMES_LVL[b.lvl]) : t(d.name); let key = '', sure = false
     const draw = () => {
-      if (!c.get(b.uid)) { this.closePanel(); return } const why = d.cap ? c.why(b) : [], needs = c.growNeeds(b), k = [b.lvl, b.max, Math.round(b.pop), Math.round(b.happy), why.join(), needs?.join(), b.link, Math.round(c.s.net)].join('|'); if (k === key) return; key = k; const sc = body.scrollTop; body.innerHTML = ''
+      if (!c.get(b.uid)) { this.closePanel(); return } const why = d.cap ? c.why(b) : [], needs = c.growNeeds(b), k = [b.lvl, b.max, Math.round(b.pop), Math.round(b.happy), why.join(), needs?.join(), b.link, Math.round(c.s.net), c.upMax, c.upPrice(b) > 0 && c.upPrice(b) <= c.money, c.upPrice(b)].join('|'); if (k === key) return; key = k; const sc = body.scrollTop; body.innerHTML = ''
       const row = (ic: Icon, a: string, v: string, cl = '') => h('div.row' + (cl ? '.' + cl : ''), null, icon(I[ic]), h('span', null, a), h('b', null, v))
       if (!b.link) body.append(h('div.note.bad', null, icon(I.road), L('Belediyeye bağlı bir yola komşu değil, çalışmıyor.', 'Not connected to the town hall by road, so it is not working.')))
       if (d.cap) {
@@ -226,9 +251,16 @@ export class Hud {
         if (needs) body.append(h('div.note' + (needs.length ? '' : '.good'), null, icon(I.landmark), needs.length ? h('span', null, L('Büyümesi için: ', 'To grow it needs: '), needs.map(n => n === 'mood' ? L(`memnuniyet ${c.growHappy(b)}`, `happiness ${c.growHappy(b)}`) : t(WHY[n]).toLocaleLowerCase(settings.lang ? 'en' : 'tr')).join(', ')) : L('Yakında bir kat daha yükselecek!', 'It will grow soon!')))
         if (d.cap.length > 1) body.append(h('h4', null, L('Kat izni', 'Height permit')), h('div.seg', null, ...[0, 1, 2].map(i => h('button' + (b.max === i ? '.on' : ''), { type: 'button', disabled: i < b.lvl, onclick: () => { b.max = i; audio.play('tap'); draw() } }, d.id === 'ev' ? t(NAMES_LVL[i]) : L(`${i + 2} kat`, `${i + 2} floors`)))))
       } else {
-        body.append(h('p.desc', null, t(d.desc))); const g = h('div.duo'); body.append(g); const near = this.game.stage.reach(b.id, b.x, b.y)
-        if (d.jobs) { const fill = c.s.jobs ? Math.min(1, c.s.workers / c.s.jobs) : 0; g.append(row('work', L('Çalışan', 'Workers'), `${Math.round(d.jobs * fill)}/${d.jobs}`)); if (d.pay) g.append(row('coin', L('Gelir', 'Income'), '+' + (d.jobs * fill * d.pay * c.efficiency).toFixed(1).replace('.', settings.lang ? '.' : ','))) }
-        if (d.upkeep) g.append(row('bin', L('Bakım', 'Upkeep'), '−' + d.upkeep.toFixed(1).replace('.', settings.lang ? '.' : ','))); if (d.power) g.append(row('power', L('Elektrik', 'Power'), (d.power > 0 ? '+' : '') + d.power)); if (d.water) g.append(row('water', L('Su', 'Water'), (d.water > 0 ? '+' : '') + d.water)); if (d.tourism) g.append(row('camera', L('Turizm', 'Tourism'), '+' + d.tourism)); if (d.pollution) g.append(row('smoke', L('Kirlilik', 'Pollution'), '+' + d.pollution, 'bad')); if (d.clean) g.append(row('leaf', L('Hava temizliği', 'Air cleaning'), '+' + d.clean))
+        body.append(h('p.desc', null, t(d.desc))); const g = h('div.duo'), up = upgradable(d), k = UP_GAIN[up ? b.lvl : 0], r1 = (v: number) => Math.round(v * 10) / 10
+        if (up) {
+          const price = c.upPrice(b), next = b.lvl + 2, pips = h('span.pips', null, ...[0, 1, 2].map(i => h('i' + (i <= b.lvl ? '.on' : ''))))
+          body.append(h('div.upg', null, h('div.upg-h', null, pips, h('b', null, L(`${b.lvl + 1}. seviye`, `Level ${b.lvl + 1}`)), h('small', null, b.lvl > 1 ? L('En üst seviye', 'Top level') : L(`Sonraki: ${gain(c, d, b.lvl)}`, `Next: ${gain(c, d, b.lvl)}`))),
+            price ? btn('gold.wide' + (price > c.money ? '.poor' : ''), L(`${next}. seviyeye geliştir · ${num(price)}`, `Upgrade to level ${next} · ${num(price)}`), I.up, () => { if (price > c.money) { this.broke(price); return } if (c.upgrade(b)) { buzz('medium'); this.game.flush(); this.update() } }) : b.lvl > 1 ? null
+              : h('p.desc', null, c.map.sandbox ? L(`${b.lvl ? 400 : 120} nüfusta açılır.`, `Unlocks at ${b.lvl ? 400 : 120} residents.`) : L(`Kentin ${b.lvl + 2}. aşamasında açılır.`, `Unlocks in stage ${b.lvl + 2} of the city.`))))
+        }
+        body.append(g); const near = this.game.stage.reach(b.id, b.x, b.y, up ? b.lvl : 0)
+        if (d.jobs) { const fill = c.s.jobs ? Math.min(1, c.s.workers / c.s.jobs) : 0; g.append(row('work', L('Çalışan', 'Workers'), `${Math.round(d.jobs * k * fill)}/${Math.round(d.jobs * k)}`)); if (d.pay) g.append(row('coin', L('Gelir', 'Income'), '+' + (d.jobs * k * fill * d.pay * c.efficiency).toFixed(1).replace('.', settings.lang ? '.' : ','))) }
+        if (d.upkeep) g.append(row('bin', L('Bakım', 'Upkeep'), '−' + (d.upkeep * UP_KEEP[up ? b.lvl : 0]).toFixed(1).replace('.', settings.lang ? '.' : ','))); if (d.power) g.append(row('power', L('Elektrik', 'Power'), d.power > 0 ? '+' + num(d.power * k) : String(d.power))); if (d.water) g.append(row('water', L('Su', 'Water'), d.water > 0 ? '+' + num(d.water * k) : String(d.water))); if (d.tourism) g.append(row('camera', L('Turizm', 'Tourism'), '+' + num(d.tourism * k))); if (d.pollution) g.append(row('smoke', L('Kirlilik', 'Pollution'), '+' + d.pollution, 'bad')); if (d.clean) g.append(row('leaf', L('Hava temizliği', 'Air cleaning'), '+' + r1(d.clean * k)))
         if (d.cover) body.append(h('div.note.good', null, icon(I.people), L(`${near.length} konuta, ${num(near.reduce((a, q) => a + q.pop, 0))} kişiye ulaşıyor.`, `Reaches ${near.length} homes and ${num(near.reduce((a, q) => a + q.pop, 0))} residents.`)))
       }
       if (b.id !== 'belediye') { const x = btn(sure ? 'ghost.wide.red' : 'ghost.wide', sure ? L('Emin misin? Yeniden dokun', 'Sure? Tap again') : L('Yık', 'Demolish') + ` (+${num(c.refund(b.x, b.y))})`, I.bin, () => { if (sure) { c.demolish(b.x, b.y); this.closePanel(); this.game.flush(); buzz('medium') } else { sure = true; x.classList.add('red'); x.querySelector('span')!.textContent = L('Emin misin? Yeniden dokun', 'Sure? Tap again') } }); body.append(x) } body.scrollTop = sc
@@ -252,19 +284,23 @@ export class Hud {
   effect(e: Effect) { const o: HTMLElement[] = [], m = this.c.cardMoney(e); if (m) o.push(h('i.chip' + (m > 0 ? '.good' : '.bad'), null, icon(I.coin), (m > 0 ? '+' : '−') + num(Math.abs(m)))); for (const x of e.mods ?? []) { const good = x.k === 'traffic' ? x.v < 0 : x.v > 0, pc = x.k === 'happy' || x.k === 'clean'; o.push(h('i.chip' + (good ? '.good' : '.bad'), null, icon(I[MOD[x.k][1]]), (x.v > 0 ? '+' : '−') + (pc ? Math.abs(x.v) : Math.round(Math.abs(x.v) * 100) + '%') + ' ' + t(MOD[x.k][0]))) } return o }
   card() {
     const c = this.c, k = c.card; if (!k) return; audio.play('card'); const was = this.game.paused; this.game.paused = true; const who = k.who === 'halk' ? L('Halk adına bir emu', 'An emu of the people') : t(JURORS[k.who].name); let m: { close: () => void }
-    const pick = (i: 0 | 1) => { c.choose(i); progress.stats.cards++; void saveProgress(); audio.play('coin'); buzz(); m.close(); this.game.paused = was; this.update() }
+    const pick = (i: 0 | 1) => { c.choose(i); this.game.decided(); audio.play('coin'); buzz(); m.close(); this.game.paused = was; this.update() }
     const opt = (i: 0 | 1) => h('button.opt', { type: 'button', onclick: () => pick(i) }, h('b', null, t(i ? k.b : k.a)), h('div.chips', null, ...this.effect(i ? k.eb : k.ea)))
     m = modal({ cls: 'council-m', pic: this.pics['juri:' + k.who], over: who, title: t(k.title), body: h('div', null, h('p', null, t(k.text)), opt(0), opt(1)), onClose: () => { this.game.paused = was } })
   }
   setPhoto(v: boolean) { this.photo = v; if (v) { this.closePanel(); this.closeTray(); this.setTool({ k: 'none' }); this.setLayer(null) } this.el.classList.toggle('photo', v) }
   private menu() {
-    audio.play('open'); this.closePanel(); const was = this.game.paused; this.game.paused = true; let go = false; const m = modal({ title: t(this.c.map.name), body: h('div.stack', null, btn('gold.wide', L('Kente dön', 'Back to the city'), I.play, () => m.close()), btn('cream.wide', L('Fotoğraf modu', 'Photo mode'), I.camera, () => { m.close(); this.setPhoto(true) }), btn('cream.wide', L('Ayarlar', 'Settings'), I.gear, () => { m.close(); settingsSheet(this.game, () => {}) }), btn('cream.wide', L('Ana menü', 'Main menu'), I.house, () => { go = true; m.close(); this.game.save(); this.exit() })), onClose: () => { if (!go) this.game.paused = was } })
+    audio.play('open'); this.closePanel(); const was = this.game.paused; this.game.paused = true; let go = false; const m = modal({ title: t(this.c.map.name), body: h('div.stack', null, journey(), btn('gold.wide', L('Kente dön', 'Back to the city'), I.play, () => m.close()), btn('cream.wide', L('Fotoğraf modu', 'Photo mode'), I.camera, () => { m.close(); this.setPhoto(true) }), btn('cream.wide', L('Ayarlar', 'Settings'), I.gear, () => { m.close(); settingsSheet(this.game, () => {}) }), btn('cream.wide', L('Ana menü', 'Main menu'), I.house, () => { go = true; m.close(); this.game.save(); this.exit() })), onClose: () => { if (!go) this.game.paused = was } })
   }
 }
-export function juryScene(hud: Hud, done: (stars: number, next: boolean) => void) {
-  const c = hud.c, v = judge(c), { pics } = hud, el = h('div.jury'), cols = v.list.map(x => { const sc = h('b.score', null, '?'); return { sc, x, el: h('div.juror', null, h('img', { src: pics['juri:' + x.who], alt: '' }), sc, h('div.jbox', null, h('strong', null, t(JURORS[x.who].name)), h('small', null, t(JURORS[x.who].job)), h('p', null, `“${t(x.line)}”`), h('div.parts', null, ...x.parts.map(p => h('span', null, h('em', null, t(p.name)), h('u', null, h('i.' + (p.v >= 7 ? 'good' : p.v >= 4.5 ? 'mid' : 'bad'), { style: `width:${p.v * 10}%` }))))))) } })
-  const fmt = (n: number) => n.toFixed(1).replace('.', settings.lang ? '.' : ','), stars = h('div.stars', null, ...[1, 2, 3].map(() => icon(I.star))), foot = h('div.jfoot', null, stars, h('p.javg')); el.append(h('h2', null, icon(I.jury), L('Jüri kararını veriyor', 'The jury decides')), h('div.jrow', null, ...cols.map(k => k.el)), foot); document.body.append(el); audio.play('jury')
+/** Geliştirmenin getireceği şey, kısaca */
+function gain(c: City, d: Def, lvl: number) {
+  const o: string[] = [], m = earns(c, d, lvl + 1) - earns(c, d, lvl); if (d.cat === 'is' && m > 0) o.push(perSec(m)); const up = (v: number) => num(v * UP_GAIN[lvl + 1]); if (d.power && d.power > 0) o.push(L(`${up(d.power)} elektrik`, `${up(d.power)} power`)); if (d.water && d.water > 0) o.push(L(`${up(d.water)} su`, `${up(d.water)} water`)); if (d.jobs) o.push(L(`${up(d.jobs)} iş`, `${up(d.jobs)} jobs`)); if (d.tourism) o.push(L(`${up(d.tourism)} turizm`, `${up(d.tourism)} tourism`)); if (d.cover) o.push(L('daha geniş alan', 'wider area')); return o.slice(0, 2).join(', ')
+}
+export function juryScene(hud: Hud, done: (pass: boolean, next: boolean) => void) {
+  const c = hud.c, stage = c.stage, v = judge(c), had = Math.min(stage, 3), won = had + (v.pass ? 1 : 0), { pics } = hud, el = h('div.jury'), cols = v.list.map(x => { const sc = h('b.score', null, '?'); return { sc, x, el: h('div.juror', null, h('img', { src: pics['juri:' + x.who], alt: '' }), sc, h('div.jbox', null, h('strong', null, t(JURORS[x.who].name)), h('small', null, t(JURORS[x.who].job)), h('p', null, `“${t(x.line)}”`), h('div.parts', null, ...x.parts.map(p => h('span', null, h('em', null, t(p.name)), h('u', null, h('i.' + (p.v >= 7 ? 'good' : p.v >= 4.5 ? 'mid' : 'bad'), { style: `width:${p.v * 10}%` }))))))) } })
+  const fmt = fmt1, stars = h('div.stars', null, ...[1, 2, 3].map(i => icon(I.star, i <= had ? 'on' : ''))), foot = h('div.jfoot', null, stars, h('p.javg')); el.append(h('h2', null, icon(I.jury), L('Jüri kararını veriyor', 'The jury decides')), h('div.jrow', null, ...cols.map(k => k.el)), foot); document.body.append(el); audio.play('jury')
   const at = (ms: number, f: () => void) => setTimeout(f, ms); at(60, () => el.classList.add('in'))
   cols.forEach((k, i) => at(1300 + i * 1300, () => { k.el.classList.add('show'); k.sc.textContent = fmt(k.x.score); audio.play(k.x.score >= 7 ? 'goal' : k.x.score >= 5 ? 'coin' : 'bad'); buzz('medium'); k.el.scrollIntoView({ behavior: 'smooth', block: 'nearest' }) }))
-  at(5400, () => { foot.classList.add('show'); foot.querySelector('.javg')!.textContent = L(`Ortalama ${fmt(v.avg)}`, `Average ${fmt(v.avg)}`); for (let i = 0; i < v.stars; i++) at(i * 420, () => { stars.children[i].classList.add('on'); audio.play('star') }); if (v.stars) hud.game.stage.fireworks(v.stars * 5); const end = (n: boolean) => { el.classList.remove('in'); setTimeout(() => el.remove(), 350); done(v.stars, n) }; foot.append(h('p.jtip', null, v.stars === 3 ? L('Kusursuza yakın! Bu kent ders kitabına girer.', 'Close to perfect! This one goes in the textbook.') : v.stars ? L('Zayıf notları düzeltip jüriyi yeniden çağırabilirsin.', 'Fix the weak scores and you can call the jury again.') : L('En az 5 ortalama gerekiyor. Yorumlar sana yol gösteriyor.', 'You need an average of at least 5. The comments point the way.')), h('div.acts', null, btn('cream', L('Kente dön', 'Back to the city'), null, () => end(false)), v.stars ? btn('gold', L('Bölümler', 'Chapters'), I.map, () => end(true)) : null)); foot.scrollIntoView({ behavior: 'smooth', block: 'end' }) })
+  at(5400, () => { foot.classList.add('show'); foot.querySelector('.javg')!.textContent = L(`Ortalama ${fmt(v.avg)} · geçme notu ${fmt(v.need)}`, `Average ${fmt(v.avg)} · pass mark ${fmt(v.need)}`); if (v.pass) { at(420, () => { stars.children[had].classList.add('on'); audio.play('star') }); hud.game.stage.fireworks(won * 5) } const end = (n: boolean) => { el.classList.remove('in'); setTimeout(() => el.remove(), 350); done(v.pass, n) }; foot.append(h('p.jtip', null, won === 3 && v.pass ? L('Üç yıldız! Bu kent ders kitabına girer.', 'Three stars! This city goes in the textbook.') : v.pass ? L('Aşamayı geçtin. Kent büyümeye devam ediyor, jüri de daha titiz olacak.', 'You passed the stage. The city keeps growing, and the jury will be stricter.') : L('Bu kez olmadı. Yorumlar sana yol gösteriyor; düzeltip yeniden çağır.', 'Not this time. The comments point the way; fix things and call them again.')), h('div.acts', null, v.pass ? btn('cream', L('Bölümler', 'Chapters'), I.map, () => end(true)) : null, btn('gold', v.pass && won < 3 ? L(`${won + 1}. aşama`, `Stage ${won + 1}`) : L('Kente dön', 'Back to the city'), null, () => end(false)))); foot.scrollIntoView({ behavior: 'smooth', block: 'end' }) })
 }

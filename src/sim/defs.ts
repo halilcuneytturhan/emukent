@@ -79,6 +79,12 @@ export const DEF: Record<string, Def> = Object.fromEntries(DEFS.map(x => [x.id, 
 export const ROAD_COST = 8, AVENUE_COST = 26, BRIDGE_COST = 60, CLEAR_COST = 15
 export const ROAD_CAP = 60, AVENUE_CAP = 220, AVENUE_UNLOCK = 60
 
+/** Geliştirme: konut dışındaki yapılar iki kez yükselir. Etki, gider ve fiyat çarpanları seviyeye göre (0, 1, 2). */
+export const UP_GAIN = [1, 1.5, 2.2], UP_KEEP = [1, 1.35, 1.8]
+export const upgradable = (d: Def) => !d.cap && d.cost > 0 && d.id !== 'koru'
+/** `lvl` seviyesinden bir üste çıkmanın fiyatı */
+export const upCost = (d: Def, lvl: number) => lvl ? Math.max(1800, d.cost * 7) : Math.max(450, d.cost * 3)
+
 export const CATS: { id: Cat; name: T2 }[] = [
   { id: 'yol', name: ['Yol', 'Roads'] }, { id: 'konut', name: ['Konut', 'Homes'] }, { id: 'is', name: ['İş', 'Jobs'] },
   { id: 'altyapi', name: ['Altyapı', 'Utilities'] }, { id: 'hizmet', name: ['Hizmet', 'Services'] },

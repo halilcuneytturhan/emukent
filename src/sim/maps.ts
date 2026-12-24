@@ -1,13 +1,14 @@
 import type { T2 } from '../i18n'
 export const SEA = 0, SAND = 1, GRASS = 2, FOREST = 3, ROCK = 4
 export type Goal =
-  | { k: 'pop' | 'happy' | 'income' | 'clean' | 'flow' | 'green' | 'towers' | 'roads' | 'tourism'; n: number }
+  | { k: 'pop' | 'happy' | 'income' | 'clean' | 'flow' | 'green' | 'towers' | 'roads' | 'tourism' | 'upgrade'; n: number }
   | { k: 'build'; id: string; n: number }
 export interface MapDef {
   id: string; name: T2; story: T2; n: number; seed: number; money: number; head: number
   theme: 'yaz' | 'guz' | 'kis' | 'tropik' | 'bozkir' | 'bahar'
   hall: [number, number]; land: (x: number, y: number, n: (x: number, y: number, s: number) => number) => number
-  goals: Goal[]; pre?: { id: string; x: number; y: number }[]; need: number; tutorial?: boolean; sandbox?: boolean
+  /** 1. aşamanın hedefleri; `more` 2. ve 3. aşama. Her aşama jüriyle biter ve bir yıldız verir. */
+  goals: Goal[]; more?: [Goal[], Goal[]]; pre?: { id: string; x: number; y: number }[]; need: number; tutorial?: boolean; sandbox?: boolean
   /** yanardağın krateri (karo) */
   crater?: [number, number]
 }
@@ -31,22 +32,34 @@ function grow(m: MapDef): MapDef {
 }
 export const MAPS: MapDef[] = [
   grow({
-    id: 'koy', name: ['Martı Koyu', 'Seagull Bay'], theme: 'yaz', n: 22, seed: 11, money: 1200, head: 0, need: 0, tutorial: true, hall: [10, 10],
+    id: 'koy', name: ['Martı Koyu', 'Seagull Bay'], theme: 'yaz', n: 22, seed: 11, money: 750, head: 0, need: 0, tutorial: true, hall: [10, 10],
     story: ['Küçük bir koy, büyük bir hayal. İlk kentini burada kuruyorsun.', 'A small bay and a big dream. Your first city starts here.'],
     land: (x, y, n) => Math.max(blob(x, y, 11, 10, 10.5, 9.5) + (n(x, y, 5) - .5) * .5, -1) - Math.max(0, blob(x, y, 13, 20, 5.5, 6)) * 1.6,
     goals: [{ k: 'pop', n: 30 }, { k: 'build', id: 'park', n: 2 }, { k: 'pop', n: 90 }, { k: 'build', id: 'okul', n: 1 }, { k: 'build', id: 'kafe', n: 1 }, { k: 'happy', n: 65 }, { k: 'pop', n: 190 }],
+    more: [
+      [{ k: 'pop', n: 300 }, { k: 'upgrade', n: 2 }, { k: 'build', id: 'itfaiye', n: 1 }, { k: 'build', id: 'meydan', n: 1 }, { k: 'towers', n: 3 }, { k: 'pop', n: 500 }],
+      [{ k: 'build', id: 'fener', n: 1 }, { k: 'upgrade', n: 12 }, { k: 'build', id: 'saat', n: 1 }, { k: 'tourism', n: 60 }, { k: 'towers', n: 12 }, { k: 'pop', n: 1200 }],
+    ],
   }),
   grow({
-    id: 'vadi', name: ['Çamlı Vadi', 'Pine Valley'], theme: 'guz', n: 24, seed: 23, money: 1800, head: 40, need: 1, hall: [7, 11],
+    id: 'vadi', name: ['Çamlı Vadi', 'Pine Valley'], theme: 'guz', n: 24, seed: 23, money: 900, head: 40, need: 1, hall: [7, 11],
     story: ['Kenti ikiye bölen bir ırmak var. Köprüleri kur, ormana dokunurken iki kez düşün.', 'A river splits the land. Build bridges, and think twice before touching the forest.'],
     land: (x, y, n) => { const r = Math.abs(x - 13 - Math.sin(y * .42) * 2.3); let v = Math.min(blob(x, y, 12, 12, 13, 12.5) + (n(x, y, 6) - .4) * .5, 1); if (r < 1.15) v = -.3; if (x > 18 && y < 9 && n(x, y, 4) > .36 && v > .15) v = 2; return v },
     goals: [{ k: 'roads', n: 30 }, { k: 'pop', n: 140 }, { k: 'green', n: 60 }, { k: 'build', id: 'ciftlik', n: 1 }, { k: 'build', id: 'durak', n: 2 }, { k: 'pop', n: 350 }, { k: 'happy', n: 70 }],
+    more: [
+      [{ k: 'pop', n: 550 }, { k: 'upgrade', n: 4 }, { k: 'build', id: 'klinik', n: 2 }, { k: 'towers', n: 8 }, { k: 'income', n: 45 }, { k: 'pop', n: 900 }],
+      [{ k: 'build', id: 'universite', n: 1 }, { k: 'upgrade', n: 21 }, { k: 'build', id: 'heykel', n: 1 }, { k: 'tourism', n: 150 }, { k: 'towers', n: 24 }, { k: 'pop', n: 2100 }],
+    ],
   }),
   grow({
-    id: 'ada', name: ['Rüzgârlı Adalar', 'Windy Isles'], theme: 'tropik', n: 26, seed: 37, money: 2400, head: 120, need: 3, hall: [8, 9],
+    id: 'ada', name: ['Rüzgârlı Adalar', 'Windy Isles'], theme: 'tropik', n: 26, seed: 37, money: 1200, head: 120, need: 3, hall: [8, 9],
     story: ['Üç ada, tek kent. Turist çek, ama denizi kirletme.', 'Three islands, one city. Attract tourists without spoiling the sea.'],
     land: (x, y, n) => Math.max(blob(x, y, 8, 8.5, 6.8, 6.6), blob(x, y, 20, 8.5, 4.6, 5.8), blob(x, y, 15, 20, 8, 4.4)) + (n(x, y, 4) - .5) * .22,
     goals: [{ k: 'build', id: 'fener', n: 1 }, { k: 'build', id: 'plaj', n: 1 }, { k: 'build', id: 'otel', n: 1 }, { k: 'pop', n: 300 }, { k: 'tourism', n: 70 }, { k: 'clean', n: 85 }, { k: 'pop', n: 600 }],
+    more: [
+      [{ k: 'build', id: 'marina', n: 1 }, { k: 'pop', n: 900 }, { k: 'upgrade', n: 6 }, { k: 'build', id: 'balik', n: 3 }, { k: 'tourism', n: 180 }, { k: 'pop', n: 1300 }],
+      [{ k: 'build', id: 'donmedolap', n: 1 }, { k: 'upgrade', n: 27 }, { k: 'build', id: 'akvaryum', n: 1 }, { k: 'towers', n: 32 }, { k: 'tourism', n: 400 }, { k: 'pop', n: 2700 }],
+    ],
   }),
   grow({
     id: 'liman', name: ['Eski Liman', 'Old Harbour'], theme: 'bozkir', n: 26, seed: 53, money: 2600, head: 200, need: 5, hall: [12, 12],
@@ -54,39 +67,63 @@ export const MAPS: MapDef[] = [
     land: (x, y, n) => { let v = Math.min(1, (20.5 - y) * .22 + (n(x, y, 5) - .5) * .9); if (x < 1 || x > 24 || y < 1) v = Math.min(v, -.2); if (y > 14 && x > 8 && x < 11) v = -.4; if (y < 5 && x > 15 && n(x, y, 4) > .4 && v > 0) v = 2; return v },
     pre: [{ id: 'termik', x: 14, y: 9 }, { id: 'fabrika', x: 10, y: 9 }, { id: 'fabrika', x: 16, y: 11 }, { id: 'ev', x: 11, y: 14 }, { id: 'ev', x: 14, y: 14 }, { id: 'ev', x: 15, y: 14 }, { id: 'ev', x: 16, y: 14 }, { id: 'ev', x: 10, y: 11 }, { id: 'ev', x: 9, y: 11 }, { id: 'sukulesi', x: 18, y: 14 }],
     goals: [{ k: 'build', id: 'geridonusum', n: 2 }, { k: 'pop', n: 300 }, { k: 'clean', n: 80 }, { k: 'build', id: 'pazar', n: 1 }, { k: 'flow', n: 75 }, { k: 'towers', n: 4 }, { k: 'pop', n: 750 }],
+    more: [
+      [{ k: 'build', id: 'dalga', n: 2 }, { k: 'pop', n: 1100 }, { k: 'upgrade', n: 8 }, { k: 'build', id: 'hastane', n: 1 }, { k: 'clean', n: 85 }, { k: 'towers', n: 12 }, { k: 'pop', n: 1600 }],
+      [{ k: 'build', id: 'ofis', n: 4 }, { k: 'upgrade', n: 33 }, { k: 'build', id: 'muze', n: 1 }, { k: 'income', n: 250 }, { k: 'towers', n: 45 }, { k: 'pop', n: 3200 }],
+    ],
   }),
   grow({
-    id: 'yayla', name: ['Karlı Yayla', 'Snowy Plateau'], theme: 'kis', n: 26, seed: 71, money: 3000, head: 280, need: 8, hall: [11, 13],
+    id: 'yayla', name: ['Karlı Yayla', 'Snowy Plateau'], theme: 'kis', n: 26, seed: 71, money: 2600, head: 280, need: 8, hall: [11, 13],
     story: ['Arazi dar, kış uzun. Enerjiyi ve her karış toprağı iyi kullan.', 'Land is scarce and winter is long. Use your energy and every inch of ground well.'],
     land: (x, y, n) => { let v = Math.min(1, blob(x, y, 13, 13, 13.4, 13) + (n(x, y, 6) - .35) * .5); if (v > .1 && n(x + 40, y, 5) > .56 && Math.hypot(x - 12, y - 14) > 4) v = 2; if (blob(x, y, 18, 18, 3.4, 2.6) > 0) v = -.3; return v },
     goals: [{ k: 'build', id: 'gunes', n: 2 }, { k: 'pop', n: 450 }, { k: 'towers', n: 8 }, { k: 'build', id: 'sinema', n: 1 }, { k: 'income', n: 50 }, { k: 'happy', n: 72 }, { k: 'pop', n: 900 }],
+    more: [
+      [{ k: 'build', id: 'biyogaz', n: 2 }, { k: 'pop', n: 1050 }, { k: 'upgrade', n: 8 }, { k: 'build', id: 'kutuphane', n: 2 }, { k: 'income', n: 90 }, { k: 'towers', n: 14 }, { k: 'pop', n: 1250 }],
+      [{ k: 'build', id: 'metro', n: 2 }, { k: 'upgrade', n: 36 }, { k: 'build', id: 'amfi', n: 1 }, { k: 'tourism', n: 280 }, { k: 'towers', n: 26 }, { k: 'pop', n: 1700 }],
+    ],
   }),
   {
-    id: 'gol', name: ['Nilüfer Gölü', 'Waterlily Lake'], theme: 'bahar', n: 40, seed: 113, money: 3600, head: 340, need: 11, hall: [19, 29],
+    id: 'gol', name: ['Nilüfer Gölü', 'Waterlily Lake'], theme: 'bahar', n: 40, seed: 113, money: 2600, head: 340, need: 11, hall: [19, 29],
     story: ['Kentin ortasında dev bir göl var. Kıyısını plajla, marinayla ve balonlarla doldur.', 'A huge lake sits in the middle. Fill its shore with beaches, a marina and balloons.'],
     land: (x, y, n) => { let v = Math.min(1, blob(x, y, 20, 20, 20.5, 19.5) + (n(x, y, 8) - .4) * .5); const lake = blob(x, y, 20, 17, 9.5, 6.5) + (n(x, y, 5) - .5) * .4; if (lake > 0) v = blob(x, y, 22, 17, 2.6, 2.2) > 0 ? .6 : -.3; return v },
     goals: [{ k: 'build', id: 'plaj', n: 2 }, { k: 'pop', n: 500 }, { k: 'build', id: 'balon', n: 1 }, { k: 'clean', n: 85 }, { k: 'build', id: 'marina', n: 1 }, { k: 'tourism', n: 90 }, { k: 'pop', n: 900 }],
+    more: [
+      [{ k: 'build', id: 'otel', n: 2 }, { k: 'pop', n: 1200 }, { k: 'upgrade', n: 10 }, { k: 'build', id: 'kentparki', n: 2 }, { k: 'tourism', n: 260 }, { k: 'pop', n: 1700 }],
+      [{ k: 'build', id: 'donmedolap', n: 1 }, { k: 'upgrade', n: 42 }, { k: 'build', id: 'teknopark', n: 2 }, { k: 'towers', n: 48 }, { k: 'tourism', n: 650 }, { k: 'pop', n: 3200 }],
+    ],
   },
   {
-    id: 'volkan', name: ['Uyuyan Yanardağ', 'Sleeping Volcano'], theme: 'tropik', n: 42, seed: 149, crater: [21, 17], money: 4200, head: 420, need: 13, hall: [19, 32],
+    id: 'volkan', name: ['Uyuyan Yanardağ', 'Sleeping Volcano'], theme: 'tropik', n: 42, seed: 149, crater: [21, 17], money: 2800, head: 420, need: 14, hall: [19, 32],
     story: ['Ada güzel, ortasında bir yanardağ var. Uyuyor, sen de sessizce kur.', 'A lovely island with a volcano in the middle. It is asleep, so build quietly.'],
     land: (x, y, n) => { let v = Math.min(1, blob(x, y, 21, 21, 20.5, 20) + (n(x, y, 6) - .45) * .4); if (blob(x, y, 21, 17, 8.5, 7.5) + (n(x, y, 4) - .5) * .5 > 0) v = 2; return v },
     goals: [{ k: 'build', id: 'dalga', n: 2 }, { k: 'pop', n: 600 }, { k: 'green', n: 55 }, { k: 'build', id: 'universite', n: 1 }, { k: 'flow', n: 75 }, { k: 'towers', n: 12 }, { k: 'pop', n: 1100 }],
+    more: [
+      [{ k: 'build', id: 'gunes', n: 2 }, { k: 'pop', n: 1400 }, { k: 'upgrade', n: 10 }, { k: 'income', n: 130 }, { k: 'towers', n: 22 }, { k: 'pop', n: 1900 }],
+      [{ k: 'build', id: 'kale', n: 1 }, { k: 'upgrade', n: 45 }, { k: 'build', id: 'metro', n: 2 }, { k: 'tourism', n: 450 }, { k: 'towers', n: 42 }, { k: 'pop', n: 2900 }],
+    ],
   },
   {
-    id: 'vaha', name: ['Altın Vaha', 'Golden Oasis'], theme: 'bozkir', n: 44, seed: 173, money: 4800, head: 500, need: 15, hall: [21, 27],
+    id: 'vaha', name: ['Altın Vaha', 'Golden Oasis'], theme: 'bozkir', n: 44, seed: 173, money: 3000, head: 500, need: 17, hall: [21, 27],
     story: ['Bozkırın ortasında bir avuç su. Çiftliklerle doyur, çarşılarla zenginleştir.', 'A handful of water in the middle of the steppe. Feed it with farms and enrich it with markets.'],
     land: (x, y, n) => { let v = Math.min(1, blob(x, y, 22, 22, 24, 23) + (n(x, y, 7) - .35) * .5); if (blob(x, y, 22, 18, 5, 3.6) + (n(x, y, 4) - .5) * .5 > 0) v = -.3; if (Math.hypot(x - 22, y - 23) > 14 && n(x + 60, y, 6) > .6 && v > .2) v = 2; return v },
     goals: [{ k: 'build', id: 'ciftlik', n: 3 }, { k: 'pop', n: 700 }, { k: 'build', id: 'aritma', n: 2 }, { k: 'build', id: 'avm', n: 1 }, { k: 'income', n: 90 }, { k: 'happy', n: 74 }, { k: 'pop', n: 1300 }],
+    more: [
+      [{ k: 'build', id: 'pazar', n: 3 }, { k: 'pop', n: 1700 }, { k: 'upgrade', n: 12 }, { k: 'build', id: 'balon', n: 1 }, { k: 'income', n: 160 }, { k: 'pop', n: 2300 }],
+      [{ k: 'build', id: 'teknopark', n: 3 }, { k: 'upgrade', n: 54 }, { k: 'build', id: 'muze', n: 1 }, { k: 'tourism', n: 700 }, { k: 'towers', n: 55 }, { k: 'pop', n: 4300 }],
+    ],
   },
   grow({
-    id: 'baskent', name: ['Emu Başkent', 'Emu Capital'], theme: 'bahar', n: 32, seed: 97, money: 7000, head: 560, need: 17, hall: [15, 15],
+    id: 'baskent', name: ['Emu Başkent', 'Emu Capital'], theme: 'bahar', n: 32, seed: 97, money: 4500, head: 560, need: 20, hall: [15, 15],
     story: ['Jürinin son sınavı: emuların başkentini sen planlıyorsun.', 'The jury\'s final exam: you are planning the emu capital.'],
     land: (x, y, n) => { let v = Math.min(1, blob(x, y, 16, 16, 16.4, 15.6) + (n(x, y, 7) - .4) * .55); const r = Math.abs(y - 20 - Math.sin(x * .36) * 1.8); if (r < 1) v = -.3; if (x < 10 && y < 9 && v > .2 && n(x, y, 4) > .4) v = 2; return v },
     goals: [{ k: 'pop', n: 700 }, { k: 'build', id: 'muze', n: 1 }, { k: 'build', id: 'stadyum', n: 1 }, { k: 'towers', n: 20 }, { k: 'build', id: 'metro', n: 1 }, { k: 'flow', n: 75 }, { k: 'happy', n: 75 }, { k: 'pop', n: 2000 }],
+    more: [
+      [{ k: 'pop', n: 2500 }, { k: 'upgrade', n: 16 }, { k: 'build', id: 'universite', n: 2 }, { k: 'build', id: 'kale', n: 1 }, { k: 'income', n: 220 }, { k: 'towers', n: 32 }, { k: 'pop', n: 3300 }],
+      [{ k: 'build', id: 'metro', n: 4 }, { k: 'upgrade', n: 68 }, { k: 'build', id: 'uzay', n: 1 }, { k: 'tourism', n: 900 }, { k: 'towers', n: 60 }, { k: 'pop', n: 4300 }],
+    ],
   }),
   grow({
-    id: 'serbest', name: ['Serbest Kent', 'Free City'], theme: 'yaz', n: 34, seed: 131, money: 12000, head: 1e8, need: 0, sandbox: true, hall: [16, 16],
+    id: 'serbest', name: ['Serbest Kent', 'Free City'], theme: 'yaz', n: 34, seed: 131, money: 5000, head: 1e8, need: 0, sandbox: true, hall: [16, 16],
     story: ['Bütün yapılar açık. Görevleri yap, altın kazan ya da keyfine göre kur.', 'Everything is unlocked. Take on tasks for gold, or just build as you like.'],
     land: (x, y, n) => { let v = Math.max(blob(x, y, 15, 16, 14.5, 13), blob(x, y, 28, 26, 5, 6)) + (n(x, y, 6) - .42) * .6; if (v > .25 && x > 20 && y < 11 && n(x, y, 4) > .42) v = 2; return Math.min(v, 2) },
     goals: [],

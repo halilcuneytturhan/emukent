@@ -14,11 +14,11 @@ Gelir: AdMob (ödüllü + bölüm arası, kişiselleştirilmemiş, ATT yok) ve R
 ## Durum
 - [x] Marka: `brand/logo.py` → `public/brand/layer_emu.png`, `layer_arc.png`, `logo.png`, `brand/ikon_1024.png`, `brand/splash_2732.png`
 - [x] `src/sim/defs.ts` yapılar, yollar, kategoriler, unvanlar
-- [x] `src/sim/maps.ts` 9 bölüm + serbest mod, hedefler, arazi üretimi (haritalar `grow` ile 1,5 kat; eski kayıtlar `City.moved` ile taşınır)
+- [x] `src/sim/maps.ts` 9 bölüm (üçer aşama) + serbest mod, hedefler, arazi üretimi (haritalar `grow` ile 1,5 kat; eski kayıtlar `City.moved` ile taşınır)
 - [x] `src/i18n.ts` TR/EN
 - [x] `src/sim/city.ts` simülasyon, `cards.ts` 40 meclis kartı, `jury.ts`; testler: `test/bot.ts` her bölümü baştan sona oynar (denge için)
 - [x] `src/gfx/*` sahne (`stage.ts`), 50+ model (`models.ts`), arazi/deniz (`world.ts`), yollar, ajanlar, efektler. Denemek için `dev/gallery.html` ve `dev/scene.html`
-- [x] `src/ui/*`, `index.html`, `src/main.ts`, `src/game.ts` (döngü), `src/audio.ts` (kodla müzik/efekt), `src/store.ts` (kayıt), `src/badges.ts` (28 rozet), öğretici. Menü arkasındaki kent `src/demo.json`
+- [x] `src/ui/*`, `index.html`, `src/main.ts`, `src/game.ts` (döngü), `src/audio.ts` (kodla müzik/efekt), `src/store.ts` (kayıt), `src/badges.ts` (32 rozet), `src/seviye.ts` (başkanlık seviyesi ve günün işleri), öğretici. Menü arkasındaki kent `src/demo.json`
 - [x] `capacitor.config.ts`, `ios/` (SPM, yalnız iPhone, dikey), ikon ve açılış, `ios-testflight.yml`, anahtarsız `ios-denetim.yml` (simülatörde açar, `src/denetim.ts` ile bir tur oynar; WebKit hataları burada çıkar), `docs/privacy.html`, mağaza metinleri `store/`; afişler `dev/gorsel.mjs` ile üretilir (`ham` oyunun gerçek ekranları, `afis` 1320x2868 afişler → `store/ekran`), ürün inceleme görselleri `store/inceleme`. Capacitor CLI Node 24 ister
 - [x] Baştan sona test: bot 9 bölümü bitirir; öğretici, mağaza, köprü, yıkım, yangın, meclis, jüri, bölüm açılışı ve kayıt tarayıcıda gerçek girdiyle denendi
 - [x] App Store Connect ve AdMob kayıtları, mağaza sayfası, afişler (ayrıntı ve kalanlar: `store/YAYIN.md` → Durum)
@@ -37,6 +37,12 @@ Gelir: AdMob (ödüllü + bölüm arası, kişiselleştirilmemiş, ATT yok) ve R
   Durak ve vapur yükü azaltır.
 - Gelir: vergi (3 kademe) + dolu işler + turizm − bakım. Turizm kentin memnuniyetiyle çarpılır.
 - Elektrik ya da su yeni eve yetmiyorsa arayüz ev kurdurmaz, eksik yapıyı önerir (`starved`, `advice.ts`): açık bütün kente bölündüğü için yalnız ev kuran oyuncunun kenti tümden boşalıyordu.
+- **Oyun kısa sürmesin** (kullanıcı isteği: süreklilik, adım adım ilerleme). Her bölüm aynı kentte üç aşamadır (`MapDef.goals` + `more`); jüri her aşamayı kapatır, sonra `City.advance()`. Üçüncüden sonra `endless`: Serbest Kent gibi bitmeyen görevler. Hız en çok ×2.
+- Geliştirme: konut dışı yapılar 3. seviyeye çıkar (`UP_GAIN`, `UP_KEEP`, `upgrade`); 2. aşamada bir, 3. aşamada iki kademe açılır (Serbest'te 120 ve 400 nüfus). Süsü `rutbe*` modelleri.
+- Başlangıç altını bilerek az (ilk kent 750; kullanıcı isteği). Liman ve Yayla 2.600'ün altına inmemeli: limanda hazır fabrikaların gideri, yaylada ilk görevdeki iki güneş tarlası azını yutuyor.
+- Kent kendi çevresini yapılarla kapatırsa yol önerisi bir evin ya da parkın içinden geçit açar (`plan.ts` `lay`, `inWay`); yoksa öneri "yer yok" deyip kilitleniyordu.
+- Arsa değeri: birinci aşamadan sonra fiyatlar kentin en yüksek nüfusuyla artar, en çok 8 kat (`landValue`). Fiyatı hep `c.price(id)` ile oku, `DEF[id].cost` ile değil.
+- Başkanlık seviyesi (`seviye.ts`): bütün kentlerde ortak tecrübe; her seviye altın ve kalıcı %1 gelir (en çok %30). Günün üç işi 2. seviyede açılır, her yedinci tam gün büyük sandık; gün kaçırmanın cezası yok.
 - Yangın: itfaiye varsa kendiliğinden söner, yoksa oyuncu dokunarak söndürür.
 - Serbest Kent'te üç görev hep açık durur; biten ya da 15 dakikadır bitmeyen görevin yerine kentin hâline göre yenisi gelir (`City.task`).
 - Meclis kartları: ~90 saniyede bir iki seçenekli karar (en az 20 kart, TR/EN, esprili).
@@ -44,9 +50,9 @@ Gelir: AdMob (ödüllü + bölüm arası, kişiselleştirilmemiş, ATT yok) ve R
 - `advice.ts` danışman: en acil ihtiyacı ve önerileri verir; "Önerilen" sekmesi ve sol üstteki satır bunu kullanır.
 
 ### Jüri (oyunun imzası)
-Bölüm hedefleri bitince "Jüriyi çağır": üç emu 10 üzerinden puan verir, en zayıf noktaya göre yorum yapar.
+Aşama hedefleri bitince "Jüriyi çağır": üç emu 10 üzerinden puan verir, en zayıf noktaya göre yorum yapar.
 Prof. Beton (ekonomi, yoğunluk), Yeşim (yeşil, temiz hava, kıyı), Kaptan Nüket (trafik, ulaşım, hizmet erişimi).
-Ortalama ≥5 / 7 / 8,5 → 1 / 2 / 3 yıldız. Yıldızlar sonraki bölümü açar (`need`).
+Geçme notu aşamaya göre 5 / 6 / 6,5 (`PASS`); geçilen her aşama bir yıldız. Yıldızlar sonraki bölümü açar (`need`).
 
 ### Görsellik
 - Yumuşak, oyuncak gibi low-poly. Modeller kodla üretilir: köşe renkli birleşik geometri, tür başına `InstancedMesh`.
@@ -65,11 +71,13 @@ Ortalama ≥5 / 7 / 8,5 → 1 / 2 / 3 yıldız. Yıldızlar sonraki bölümü a�
 ### Arayüz
 - **Sade tut** (kullanıcı isteği): altta yalnız Yol · Kur · Mağaza; üstte altın, nüfus+memnuniyet, menü; solda tek hedef ve tek öneri. Yeni düğme eklemeden önce var olan bir yere sığdır.
 - Alt bar EmuFit'in kapsülü gibi: ekrandan ayrı buzlu cam, kayan seçim hapı, yaylanan ikon. Bar yerinde sabittir; hiçbir parçası yukarı taşmaz, küçülüp büyümez. Tepsi ve onay kutusu barın üstünde ayrı kart olarak durur.
-- Öneriye dokunan oyuncu yalnız yeşil düğmeye basar: `plan.ts` yeri seçer, yer yoksa yolu çizer ya da küçük bir evin yerini önerir. `test/oneri-*.test.ts` bu oyuncunun 9 bölümü bitirdiğini ölçer; öneri ya da denge değişince bozulmamalı.
+- Öneriye dokunan oyuncu yalnız yeşil düğmeye basar: `plan.ts` yeri seçer, yer yoksa yolu çizer ya da küçük bir evin yerini önerir. `test/oneri-*.test.ts` bu oyuncunun 9 bölümü üç aşamasıyla bitirdiğini ölçer; öneri ya da denge değişince bozulmamalı.
+- Görev sayfası (`goalPage`, `menu.ts`): bölüme girerken ve aşama atlayınca açılır; harita, yıldızlar, her görev resmi ve ödülüyle ayrı satırda.
 - Splash EmuAstro sırasıyla: EMU harfleri → altın yay soldan sağa → "— KENT —" → ince yükleme çubuğu.
   Zemin `#073C4D` (native splash ile aynı). Zodyak çarkı yerine ince altın çizgili, yavaş dönen bir kent silueti halkası.
 - Renkler: petrol `#073C4D`, altın `#F0A92C`, krem `#FFF4DC`, mercan `#F2715B`, yaprak `#5DB56B`. Yazı: Baloo 2 + Figtree. Emoji ikon kullanma, SVG çiz.
 - Yapı kartlarının küçük resimleri oyunun kendi 3D modellerinden üretilir.
+- Oyuncu kurmadan önce ne kazanacağını görür (kullanıcı isteği): kartta her yapının tek ana kazancı (kişi, altın/sn, elektrik, su, mutluluk, turizm), onay kutusunda hepsi; hesap `sim/gain.ts` (`earns`, `idle`), `City.measure` değişirse birlikte değişir.
 - Yerleştirme: hayalet yapı + etki yarıçapı + onay düğmesi; yol parmakla sürüklenerek çizilir. Yıkım, hız, katmanlar (trafik, kirlilik, hizmet).
 - Ana menüde arkada canlı kent. Bölüm seçimi, serbest mod, ayarlar (ses, müzik, dil, kalite). İlk bölümde adım adım öğretici.
 - Müzik ve efektler WebAudio ile kodda üretilir.

@@ -5,7 +5,7 @@ import { swap, swapSite } from '../src/sim/plan'
 export function step(c: City) {
   const s = c.s, n = c.n, spare = c.money
   const cells = [...c.occ.keys()], hall = c.list[0], d0 = (i: number) => Math.hypot(i % n - hall.x, ((i / n) | 0) - hall.y)
-  const g = c.activeGoals().map(i => c.map.goals[i])
+  const g = c.activeGoals().map(i => c.goals[i])
   const homes = c.list.filter(b => DEF[b.id].cap)
   const line = (x: number, y: number) => (x - hall.x + 39) % 4 === 0 && c.land[c.i(x, y)] !== 1 || (y - hall.y + 37) % 3 === 0
   const free = cells.filter(i => c.land[i] !== 0 && c.land[i] !== 4 && !c.occ[i] && !c.road[i])
@@ -53,5 +53,5 @@ export function step(c: City) {
     if (at >= 0) c.drawRoad([[at % n, (at / n) | 0]], 1)
   }
 }
-export function play(c: City, max: number, at: number[] = [], on = false) { let t = 0; while (t < max && (on || !c.finished)) { step(c); if (t % 2) step(c); if (c.card) c.choose(0); for (const b of c.list) if (b.fire) c.douse(b); c.tick(); for (const e of c.events) if (e.k === 'goal') c.map.goals.length && at.push(t); c.events = []; t++ } return t }
+export function play(c: City, max: number, at: number[] = [], on = false) { let t = 0; while (t < max && (on || !c.finished)) { step(c); if (t % 2) step(c); if (c.card) c.choose(0); for (const b of c.list) if (b.fire) c.douse(b); c.tick(); for (const e of c.events) if (e.k === 'goal') at.push(t); c.events = []; t++ } return t }
 

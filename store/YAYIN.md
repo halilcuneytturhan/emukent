@@ -10,11 +10,14 @@ RevenueCat projesi (`3ab8442e`), uygulaması, `baskan` hakkı ve ürünleri aç�
 
 Oyun büyüdü (24 Aralık 2026): haritalar 1,5 kat, 9 bölüm, 53 yapı, 40 meclis kartı, 28 rozet, Serbest Kent'te bitmeyen görevler, sürüklenen ve dönen kamera. Elektrik ya da su yetmiyorsa ev kurulmaz. Üyeliğin tek hakkı bölüm arası reklamın çıkmaması; destek altını herkese reklamla gelir, çevrimdışı gelir katlanmaz.
 
+Oyun uzadı (24 Aralık 2026): her bölüm üç aşama (yalnız önerilere uyan oyuncuda 9 bölüm yaklaşık 6-7 saat), ardından bitmeyen görevler; yapı geliştirme, artan fiyatlar, başkanlık seviyesi, günün işleri, 32 rozet, yeni görev sayfası. Yapıların getirisi kurmadan önce kartta ve onay kutusunda yazıyor, görev ödülleri etiketli. Başlangıç altını azaldı (ilk kent 750). Çevresini kapatan kentte öneri geçit açıyor. Testler: 93, hepsi geçti; üç aşama tarayıcıda Martı Koyu'nda denendi. Kullanıcı yeni parayla oynayıp söyleyecek.
+
 Denenmedi: iPhone'da yeni haritaların akıcılığı (tarayıcıda dolu kent yaklaşık 750 bin üçgen; ağırsa `world.ts` içinde orman ağaçlarını azalt), RevenueCat ile gerçek satın alma.
 
 Kaldı, kodda ve App Store Connect'te:
 - Afişler ve inceleme görselleri eski oyunu gösteriyor. `dev/afis.html` içindeki "6 bölüm" ve "26 kart" yazılarını, `dev/gorsel.mjs` içindeki kamera yerlerini (eski harita boyuna göre) güncelle, sonra `store/ekran` ve `store/inceleme` görsellerini yeniden üret.
 - App Store Connect'te açıklama, iki aboneliğin açıklaması, inceleme notu ve görseller eski. Doğru metinler bu dosyada, `metin_tr.md` ve `metin_en.md` içinde.
+- Mağaza metinlerindeki (`metin_tr.md`, `metin_en.md`, App Store Connect) "28 rozet" ve yıldız anlatımı eski: 32 rozet var, yıldızlar üç aşamadan geliyor. Kullanıcı "tamam" demeden afişe, sayfaya ve fiyata dokunma.
 - Üyelik fiyatı: tek hak kaldığı için ₺49,99 yüksek duruyor. Kullanıcı oyunu oynayınca karar verecek; değişirse `src/gelir.ts` içindeki örnek fiyatlar da değişir.
 
 Kaldı, kullanıcıda: `REVENUECAT_IOS_KEY` ve dört Apple secret'ı, inceleme iletişim bilgisi (ad, telefon, e-posta), App Privacy'de **Publish**, TestFlight denemesi, gerçek iPhone ekran kaydı, gönderim.

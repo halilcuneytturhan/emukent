@@ -4,8 +4,9 @@ import * as audio from './audio'
 import { BADGES } from './badges'
 import { Stage } from './gfx/stage'
 import { City, type Ev, type Save } from './sim/city'
+import { bonus, count, earn, follow, level, XP, type News } from './seviye'
 import { progress, saveCity, saveProgress, settings } from './store'
-export interface Listener { event?(e: Ev): void; badge?(id: string): void; tick?(): void }
+export interface Listener { event?(e: Ev): void; badge?(id: string): void; news?(n: News): void; tick?(): void }
 export const buzz = (k: 'light' | 'medium' | 'ok' | 'warn' = 'light') => { if (!settings.haptics) return; void (k === 'ok' || k === 'warn' ? Haptics.notification({ type: k === 'ok' ? NotificationType.Success : NotificationType.Warning }) : Haptics.impact({ style: k === 'light' ? ImpactStyle.Light : ImpactStyle.Medium })).catch(() => {}) }
 /** Oyun döngüsü: simülasyonu ilerletir, sahneyi çizer, olayları arayüze iletir */
 export class Game {
@@ -17,7 +18,7 @@ export class Game {
     document.addEventListener('visibilitychange', () => document.hidden ? hide() : show()); void App.addListener('appStateChange', s => s.isActive ? show() : hide()); addEventListener('pagehide', hide)
   }
   open(id: string | Save, playing: boolean) {
-    this.city = typeof id === 'string' ? new City(id) : City.load(id); this.playing = playing; this.speed = 1; this.paused = false; this.acc = 0; this.since = 0; this.stage.setCity(this.city); return this.city
+    this.city = typeof id === 'string' ? new City(id) : City.load(id); this.playing = playing; this.city.bonus = playing ? bonus(level().l) : 0; this.speed = 1; this.paused = false; this.acc = 0; this.since = 0; this.stage.setCity(this.city); return this.city
   }
   private frame(dt: number) {
     if (!this.city) return; const sp = this.paused ? 0 : this.speed
@@ -29,13 +30,18 @@ export class Game {
   flush() {
     const ev = this.city.events; if (!ev.length) return; this.city.events = []
     for (const e of ev) {
-      if (e.k === 'build' || e.k === 'grow') { this.stage.sync(); this.stage.pop(e.x, e.y, e.size, e.k === 'grow'); if (this.playing) audio.play(e.k) }
+      if (e.k === 'build' || e.k === 'grow' || e.k === 'upgrade') { this.stage.sync(); this.stage.pop(e.x, e.y, e.size, e.k !== 'build'); if (this.playing) audio.play(e.k === 'build' ? 'build' : 'grow') }
       if (e.k === 'demolish' || e.k === 'burnt') { this.stage.fx.dust(e.x + e.size / 2, e.y + e.size / 2, e.size * 1.6); if (this.playing) audio.play('demolish') }
       if (e.k === 'saved') this.stage.fx.splash(e.x + e.size / 2, .6, e.y + e.size / 2)
       if (e.k === 'build' && this.playing) progress.stats.built++
-      if (this.playing) this.ui.event?.(e)
+      if (this.playing) { this.ui.event?.(e); this.tell(follow(e, this.city)) }
     }
   }
-  private badges() { for (const b of BADGES) if (!progress.badges.includes(b.id) && b.ok(this.city)) { progress.badges.push(b.id); void saveProgress(); this.ui.badge?.(b.id) } }
+  private tell(news: News[]) { if (!news.length) return; for (const n of news) this.ui.news?.(n); void this.save() }
+  /** meclis kararı verildi */
+  decided() { progress.stats.cards++; this.tell([...earn(XP.card, this.city), ...count('card', 1, this.city)]); void saveProgress() }
+  /** Jüri aşamayı geçirdi: yıldız, tecrübe ve sıradaki aşama. */
+  promoted() { const c = this.city, s = c.stage; progress.stars[c.map.id] = Math.max(progress.stars[c.map.id] ?? 0, s + 1); c.advance(); this.tell(earn(XP.jury[s], c)); void this.save() }
+  private badges() { for (const b of BADGES) if (!progress.badges.includes(b.id) && b.ok(this.city)) { progress.badges.push(b.id); this.ui.badge?.(b.id); this.tell(earn(XP.badge, this.city)); void saveProgress() } }
   async save() { this.since = 0; if (this.playing) await saveCity(this.city.save()) }
 }

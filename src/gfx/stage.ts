@@ -84,9 +84,10 @@ export class Stage {
   private pushBodies() {
     const C = this.city!; this.anim = 0; this.bodies.begin()
     for (const b of C.list) {
-      const s = DEF[b.id].size / 2, t = (this.clock - (this.born.get(b.uid) ?? -9)) / .65; let sx = 1, sy = 1
+      const s = DEF[b.id].size / 2, t = (this.clock - (this.born.get(b.uid) ?? -9)) / .65; const up = DEF[b.id].cap ? 0 : b.lvl; let sx = 1, sy = 1
       if (t < 1) { this.anim++; const e = 1 - Math.pow(2, -9 * t) * Math.cos(t * 11); sy = Math.max(.02, e); sx = 1 + (1 - e) * .22 * (t < .5 ? -1 : .5) }
-      this.bodies.get(modelKey(b.id, b.lvl, b.v)).push(b.x + s, 0, b.y + s, this.facing(b.id, b.x, b.y), sx, TINTS[b.v % TINTS.length], 0, 0, sy, b.link ? (b.v % 997) / 997 : -1)
+      this.bodies.get(modelKey(b.id, b.lvl, b.v)).push(b.x + s, 0, b.y + s, this.facing(b.id, b.x, b.y), sx, TINTS[b.v % TINTS.length], 0, 0, sy * (1 + up * .07), b.link ? (b.v % 997) / 997 : -1)
+      if (up) this.bodies.get(`rutbe${DEF[b.id].size}${up}`).push(b.x + s, 0, b.y + s, 0, sx, undefined, 0, 0, sy)
     }
     this.bodies.end()
   }
@@ -106,7 +107,7 @@ export class Stage {
     this.setTiles(cells); this.ring.visible = r > 0; this.ring.position.set(x + s / 2, .08, y + s / 2); this.ring.scale.setScalar(r + s / 2); this.ring.material.color.set(d.pollution ? 0xff7a55 : 0xfff4dc); void C
   }
   /** yarıçaptaki konutlar */
-  reach(id: string, x: number, y: number) { const d = DEF[id], r = d.cover ? Math.max(...Object.values(d.cover)) : d.pollution ? d.pollution + 1.5 : 0, s = d.size - 1; return r ? this.city!.list.filter(b => DEF[b.id].cap && Math.hypot(Math.max(x - b.x, 0, b.x - x - s), Math.max(y - b.y, 0, b.y - y - s)) <= r + .3) : [] }
+  reach(id: string, x: number, y: number, lvl = 0) { const d = DEF[id], r = d.cover ? Math.max(...Object.values(d.cover)) + lvl : d.pollution ? d.pollution + 1.5 : 0, s = d.size - 1; return r ? this.city!.list.filter(b => DEF[b.id].cap && Math.hypot(Math.max(x - b.x, 0, b.x - x - s), Math.max(y - b.y, 0, b.y - y - s)) <= r + .3) : [] }
   private setTiles(cells: [number, number, number][]) { const M = new THREE.Matrix4(), k = c(0); this.tiles.count = Math.min(512, cells.length); cells.slice(0, 512).forEach(([x, y, col], i) => { this.tiles.setMatrixAt(i, M.makeTranslation(x + .5, ROAD_Y + .022, y + .5)); this.tiles.setColorAt(i, k.set(col)) }); this.tiles.instanceMatrix.needsUpdate = true; if (this.tiles.instanceColor) this.tiles.instanceColor.needsUpdate = true }
   path(cells: [number, number, boolean][] | null) { U.uGrid.value = cells || this.mode !== 'view' ? 1 : 0; this.setTiles((cells ?? []).map(([x, y, ok]) => [x, y, ok ? 0xffc64a : 0xff5a44])) }
   select(b: Building | null) { if (!b) { this.ring.visible = false; this.tiles.count = 0; return } const d = DEF[b.id], s = d.size, r = d.cover ? Math.max(...Object.values(d.cover)) : 0; const cells: [number, number, number][] = []; for (let j = 0; j < s; j++) for (let k = 0; k < s; k++) cells.push([b.x + k, b.y + j, 0xffd257]); this.setTiles(cells); this.ring.visible = r > 0; this.ring.position.set(b.x + s / 2, .08, b.y + s / 2); this.ring.scale.setScalar(r + s / 2); this.ring.material.color.set(0xfff4dc) }

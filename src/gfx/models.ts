@@ -144,6 +144,8 @@ const PARTS: Record<string, F> = {
   bulut: g => { for (const [x, y, z, r] of [[0, 0, 0, .7], [.75, -.1, .1, .52], [-.72, -.12, -.05, .5], [.3, .25, -.15, .5], [-.3, .15, .2, .48], [1.2, -.2, 0, .3], [-1.15, -.22, .1, .32]]) g.sp(x, y, z, r, 0xffffff, { sy: .7, seg: 14, ao: 0 }) },
   lamba: g => { g.cy(0, 0, 0, .009, .38, 0x3f5a64, { seg: 5, ao: 0 }); g.cy(0, 0, 0, .018, .04, 0x3f5a64, { seg: 6, ao: 0 }); g.b(0, .375, .045, .012, .012, .1, 0x3f5a64, { ao: 0 }); g.sp(0, .365, .09, .021, 0xffe2a0, { glow: 1, seg: 7, ao: 0 }) },
   kopru: g => { g.b(0, -.09, 0, 1, .1, 1, STONE, { ao: 0 }); for (const s of [-1, 1]) { g.b(0, .045, s * .475, 1, .02, .03, W, { ao: 0 }); g.b(0, .12, s * .475, 1, .014, .02, W, { ao: 0 }); for (let i = 0; i < 6; i++) g.b(-.417 + i * .167, .05, s * .475, .016, .075, .016, W, { ao: 0 }) } for (const s of [-.3, .3]) { g.b(0, -.95, s, .16, .88, .16, 0xc4bba9, { ao: 0 }) } },
+  // geliştirilen yapının süsü: 2. seviyede ön köşelerde altın direk, 3. seviyede altın bordür ve dört flama
+  rutbe11: g => rank(g, .47, 1), rutbe12: g => rank(g, .47, 2), rutbe21: g => rank(g, .97, 1), rutbe22: g => rank(g, .97, 2),
   yangin: g => { g.cy(0, 0, 0, .3, .02, CORAL, { seg: 10 }) },
   agac0: g => tree(g, 0, 0, 1.35, LEAF, 0), agac1: g => tree(g, 0, 0, 1.3, LEAF3, 0), agac2: g => pine(g, 0, 0, 1.35),
   guz0: g => tree(g, 0, 0, 1.35, 0xe79a3c, 0), guz1: g => tree(g, 0, 0, 1.3, 0xd2603a, 0), palmiye: g => palm(g, 0, 0, 1.25), servi: g => cypress(g, 0, 0, 1.45), zeytin: g => tree(g, 0, 0, 1.15, 0x9dac6a, 0), kiraz: g => tree(g, 0, 0, 1.35, 0xf4aebf, 0),
@@ -154,6 +156,12 @@ const PARTS: Record<string, F> = {
 }
 for (const [k, list] of [['ev0', HOUSE], ['ev1', APT], ['ev2', TOWER]] as const) list.forEach((f, i) => { M[k + i] = f })
 YALI.forEach((f, i) => { M['yali' + i] = f })
+function rank(g: Geo, r: number, lvl: number) {
+  const post = (x: number, z: number, h: number) => { g.cy(x, 0, z, .012, h, GOLD, { seg: 6, ao: 0 }); g.sp(x, h + .015, z, .03, 0xffd36a, { glow: .99, seg: 8, ao: 0 }) }
+  if (lvl === 1) { post(-r, r, .2); post(r, r, .2); return }
+  for (const s of [-1, 1]) { g.b(0, .012, s * r, r * 2, .035, .035, GOLD, { ao: 0 }); g.b(s * r, .012, 0, .035, .035, r * 2, GOLD, { ao: 0 }) }
+  for (const [x, z] of [[-r, r], [r, r], [-r, -r], [r, -r]]) { post(x, z, .42); g.b(x + (x < 0 ? .06 : -.06), .32, z, .11, .075, .008, CORAL, { ao: 0 }) }
+}
 export const VARIANTS: Record<string, number> = { ev0: HOUSE.length, ev1: APT.length, ev2: TOWER.length }
 /** Yapının model anahtarı */
 export const modelKey = (id: string, lvl: number, v: number) => id === 'ev' ? `ev${lvl}${v % VARIANTS['ev' + lvl]}` : id === 'yali' ? 'yali' + lvl : id

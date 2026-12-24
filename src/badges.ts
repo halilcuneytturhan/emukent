@@ -3,6 +3,7 @@ import type { City } from './sim/city'
 import { DEF } from './sim/defs'
 import { MAPS } from './sim/maps'
 import type { Icon } from './ui/icons'
+import { level } from './seviye'
 import { progress, totalStars } from './store'
 const ALL_STARS = MAPS.filter(m => !m.sandbox).length * 3, ICONS = ['fener', 'heykel', 'saat', 'balon', 'donmedolap', 'amfi', 'akvaryum', 'muze', 'kale']
 const has = (c: City, id: string) => c.list.filter(b => b.id === id).length
@@ -34,5 +35,9 @@ export const BADGES: { id: string; ic: Icon; name: T2; desc: T2; ok: (c: City) =
   { id: 'uzay', ic: 'landmark', name: ['Uçamayan astronot', 'Flightless astronaut'], desc: ['Emu Uzay Üssü\'nü kur.', 'Build the Emu Space Base.'], ok: c => has(c, 'uzay') >= 1 },
   { id: 'harika', ic: 'camera', name: ['Dokuz harika', 'Nine wonders'], desc: ['Uzay üssü dışındaki dokuz simgeyi aynı kentte topla.', 'Own the nine icons besides the space base in one city.'], ok: c => ICONS.every(i => DEF[i] && has(c, i)) },
   { id: 'gorev', ic: 'star', name: ['Söz verdim, yaptım', 'Promises kept'], desc: ['Serbest Kent\'te 25 görev bitir.', 'Finish 25 tasks in Free City.'], ok: c => c.tasks >= 25 },
+  { id: 'asama', ic: 'star', name: ['Köyden metropole', 'From village to metropolis'], desc: ['Bir kentin üç aşamasını da geç.', 'Pass all three stages of a city.'], ok: c => !c.map.sandbox && c.stage >= 3 },
+  { id: 'usta', ic: 'up', name: ['Durmak yok', 'Always improving'], desc: ['Bir kentte 40 geliştirme yap.', 'Make 40 upgrades in one city.'], ok: c => c.upgrades >= 40 },
+  { id: 'hafta', ic: 'medal', name: ['Çalışkan başkan', 'Hard-working mayor'], desc: ['7 gün günün işlerini bitir.', 'Finish the daily jobs on 7 days.'], ok: () => progress.daily.days >= 7 },
+  { id: 'onuncu', ic: 'jury', name: ['Tecrübe konuşuyor', 'Experience speaks'], desc: ['10. başkanlık seviyesine çık.', 'Reach mayor level 10.'], ok: () => level().l >= 10 },
   { id: 'efsane', ic: 'people', name: ['Efsane kent', 'City of legend'], desc: ['6.000 nüfusa ulaş.', 'Reach a population of 6,000.'], ok: c => c.s.pop >= 6000 },
 ]

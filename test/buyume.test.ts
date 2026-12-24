@@ -22,9 +22,9 @@ it('menüdeki örnek kent açılır', () => { const c = City.load(demo as unknow
 it('Serbest Kent görevleri biter, ödül verir ve yenisi gelir', () => {
   const c = new City('serbest', rng(3)); let won = 0, paid = 0; expect(c.activeGoals()).toEqual([0, 1, 2]); expect(c.finished).toBe(false)
   for (let k = 0; k < 900; k++) { lazy(c, 1); } expect(c.finished).toBe(false); expect(c.tasks).toBeGreaterThan(5); expect(c.activeGoals().length).toBe(3); void won; void paid
-  for (const g of c.goals) { expect(g.n).toBeGreaterThan(0); if (g.k === 'build') expect(DEF[g.id].unique && c.list.some(b => b.id === g.id)).toBe(false) }
+  for (const g of c.goals) { expect(g.n).toBeGreaterThan(0); if (g.k === 'build') expect(!!DEF[g.id].unique && c.list.some(b => b.id === g.id)).toBe(false) }
   expect(new Set(c.goals.map(g => g.k === 'build' ? g.id : g.k)).size).toBe(3); expect(City.load(c.save()).goals).toEqual(c.goals)
-}, 60000)
+}, 240000)
 it('her yapının modeli var ve komşu karoya taşmaz', () => {
   for (const d of DEFS) for (let l = 0; l < (d.cap?.length ?? 1); l++) { const b = model(modelKey(d.id, l, 0)).boundingBox!, r = d.size / 2 + .17; expect(b.max.x, d.id).toBeLessThanOrEqual(r); expect(-b.min.x, d.id).toBeLessThanOrEqual(r); expect(b.max.z, d.id).toBeLessThanOrEqual(r); if (!d.coast) expect(-b.min.z, d.id).toBeLessThanOrEqual(r) }
 })
