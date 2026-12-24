@@ -19,9 +19,10 @@ Gelir: AdMob (ödüllü + bölüm arası, kişiselleştirilmemiş, ATT yok) ve S
 - [x] `src/sim/city.ts` simülasyon, `cards.ts` 26 meclis kartı, `jury.ts`; testler: `test/bot.ts` her bölümü baştan sona oynar (denge için)
 - [x] `src/gfx/*` sahne (`stage.ts`), 50+ model (`models.ts`), arazi/deniz (`world.ts`), yollar, ajanlar, efektler. Denemek için `dev/gallery.html` ve `dev/scene.html`
 - [x] `src/ui/*`, `index.html`, `src/main.ts`, `src/game.ts` (döngü), `src/audio.ts` (kodla müzik/efekt), `src/store.ts` (kayıt), `src/badges.ts` (18 rozet), öğretici. Menü arkasındaki kent `src/demo.json`
-- [x] `capacitor.config.ts`, `ios/` (SPM, yalnız iPhone, dikey), ikon ve açılış, `ios-testflight.yml`, anahtarsız `ios-denetim.yml` (simülatörde açar, `src/denetim.ts` ile bir tur oynar; WebKit hataları burada çıkar), `docs/privacy.html`, mağaza metin ve görselleri `store/`. Capacitor CLI Node 24 ister
+- [x] `capacitor.config.ts`, `ios/` (SPM, yalnız iPhone, dikey), ikon ve açılış, `ios-testflight.yml`, anahtarsız `ios-denetim.yml` (simülatörde açar, `src/denetim.ts` ile bir tur oynar; WebKit hataları burada çıkar), `docs/privacy.html`, mağaza metinleri `store/`; afişler `dev/gorsel.mjs` ile üretilir (`ham` oyunun gerçek ekranları, `afis` 1320x2868 afişler → `store/ekran`), ürün inceleme görselleri `store/inceleme`. Capacitor CLI Node 24 ister
 - [x] Baştan sona test: bot 6 bölümü bitirir; öğretici, mağaza, köprü, yıkım, yangın, meclis, jüri, bölüm açılışı ve kayıt tarayıcıda gerçek girdiyle denendi
-- [ ] Kullanıcıda: secret'lar, AdMob ve satın alma kayıtları, TestFlight, gerçek cihazda deneme, App Store gönderimi (`store/YAYIN.md`)
+- [x] App Store Connect ve AdMob kayıtları, mağaza sayfası, afişler (ayrıntı ve kalanlar: `store/YAYIN.md` → Durum)
+- [ ] Kullanıcıda: Apple secret'ları, TestFlight, gerçek cihazda deneme, App Store gönderimi
 
 ## Tasarım
 

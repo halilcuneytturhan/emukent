@@ -1,6 +1,14 @@
 # Yayın adımları
 
-Bunlar hesap, ücret ve gizli anahtar gerektirdiği için sende. Sırayla:
+## Durum (24 Aralık 2026)
+
+Yapıldı: paket kimliği, App Store Connect kaydı (Apple ID 6851770191), iki abonelik ve deneme, üç altın paketi, AdMob uygulaması, iki reklam birimi, Avrupa mesajı ve üç `ADMOB_*` secret'ı, GitHub Pages, Türkçe ve İngilizce mağaza sayfası, 28 afiş, kategori, yaş sınırı (4+), ücretsiz fiyat, 174 ülke (Çin anakarası kapalı: ayrı belge istiyor), inceleme notu, App Privacy cevapları.
+
+Kaldı: App Privacy'de **Publish**, dört Apple secret'ı, inceleme iletişim bilgisi (ad, telefon, e-posta), `main`'e birleştirme ve ardından Pages kaynağını `main` / `docs` yapmak (şu an `abonelik` / `docs`; dal bundan önce silinirse gizlilik sayfası kapanır), TestFlight denemesi, gerçek iPhone ekran kaydı, gönderim.
+
+## Adımlar
+
+Baştan kurmak ya da kontrol etmek gerekirse sırayla:
 
 1. **Paket kimliği:** developer.apple.com → Identifiers → + → App IDs → `com.emukent.app` (ek yetenek gerekmez).
 2. **Uygulama kaydı:** App Store Connect → Apps → + → New App. Ad `Emu Kent`, dil Türkçe, paket kimliği yukarıdaki, SKU `emukent`.
@@ -38,7 +46,7 @@ Bunlar hesap, ücret ve gizli anahtar gerektirdiği için sende. Sırayla:
 5. **Web sayfaları:** Settings → Pages → Deploy from a branch → `main` / `docs`.
    - Gizlilik: `https://halilcuneytturhan.github.io/emukent/privacy.html`
    - Destek: `https://halilcuneytturhan.github.io/emukent/`
-6. **Mağaza sayfası:** metinler `store/metin_tr.md` ve `store/metin_en.md` (sondaki Kullanım Koşulları ve gizlilik bağlantılarını silme; EmuAstro 1.2 bu yüzden 3.1.2'den döndü); görseller `store/ekran/tr` ve `store/ekran/en` (6.9 inç, 1320 × 2868).
+6. **Mağaza sayfası:** metinler `store/metin_tr.md` ve `store/metin_en.md` (sondaki Kullanım Koşulları ve gizlilik bağlantılarını silme; EmuAstro 1.2 bu yüzden 3.1.2'den döndü); görseller `store/ekran/tr` ve `store/ekran/en` (6.9 inç, 1320 × 2868), aynı afişlerin 6.3 inç kopyaları `tr-6.3` ve `en-6.3` (1206 × 2622, zorunlu boy). Hepsi Media Manager'dan yüklenir; yükleme sırasında sayfa donabilir, yenileyince görseller oradadır.
 7. **App Privacy:** "Yes, we collect data" (Google AdMob yüzünden). İşaretle: Coarse Location, Device ID, Product Interaction, Advertising Data, Crash Data, Performance Data, Other Diagnostic Data. Amaç: Third-Party Advertising ve Analytics. Kimliğe bağlı: hayır. Takip (tracking): hayır.
 8. **Kategori:** Oyunlar → Simülasyon, ikinci: Strateji. **Yaş sınırı:** anketi doldur; oyunda şiddet, kumar, sohbet ya da web erişimi yok; reklam **var**.
 9. **Şifreleme sorusu:** projede yanıtlı (`ITSAppUsesNonExemptEncryption = false`).
