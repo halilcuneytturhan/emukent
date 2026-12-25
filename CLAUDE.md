@@ -62,6 +62,7 @@ Geçme notu aşamaya göre 5 / 6 / 6,5 (`PASS`); geçilen her aşama bir yıldı
 - Arazi: karo merkezlerinden yumuşatılmış yükseklik; kıyı kumsala iner, dağlar, ormanlar, mevsim temaları (`theme`).
 - Deniz: derinliğe göre renk, kıyı köpüğü, parıltı. Gece-gündüz döngüsü, yağmur/kar, bulut, martı.
 - Yaşam: şeritten giden arabalar, kaldırımda yürüyen emular, tekneler, dönen türbinler, dönme dolap, fener ışığı, baca dumanı.
+- Gölge yöntemi açılışta sınanır (`gfx/shadow.ts`): iOS simülatöründe donanımlı karşılaştırma bütün kenti gölgede gösteriyordu; çalışmazsa yedek yönteme geçer. `Stage.shaded()` ile simülatör denetimi de ölçer.
 - İnşaat zıplama animasyonu ve toz; hedef bitince havai fişek.
 - Kamera: sürükle = gez; basılı tut + sürükle ya da iki parmak = döndür ve eğ, çimdikle = yakınlaş (yol çizerken iki parmak gezdirir; farede sağ tuş). Piksel oranı en çok 2; hedef 60 fps.
 

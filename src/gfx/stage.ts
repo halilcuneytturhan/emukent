@@ -9,6 +9,7 @@ import { toy, U } from './geo'
 import { juror, model, modelKey, SMOKE, TINTS } from './models'
 import { Roads, ROAD_Y } from './roads'
 import { World } from './world'
+import { shadowKind } from './shadow'
 
 export type Quality = 0 | 1 | 2
 export type Overlay = null | 'traffic' | 'dirt' | 'happy' | Field
@@ -40,8 +41,8 @@ export class Stage {
 
   constructor(public canvas: HTMLCanvasElement, public quality: Quality) {
     this.r = new THREE.WebGLRenderer({ canvas, antialias: quality > 0, powerPreference: 'high-performance' }); this.r.toneMapping = THREE.NeutralToneMapping; this.r.toneMappingExposure = 1.04
-    this.r.shadowMap.enabled = quality > 0; this.r.shadowMap.type = THREE.PCFShadowMap; this.r.shadowMap.autoUpdate = false
-    this.sun.castShadow = quality > 0; this.sun.shadow.mapSize.setScalar(quality === 2 ? 2048 : 1024); this.sun.shadow.normalBias = .03; this.sun.shadow.bias = -.0004
+    const kind = shadowKind(this.r); this.r.shadowMap.enabled = quality > 0 && kind !== null; this.r.shadowMap.type = kind ?? THREE.PCFShadowMap; this.r.shadowMap.autoUpdate = false
+    this.sun.castShadow = this.r.shadowMap.enabled; this.sun.shadow.mapSize.setScalar(quality === 2 ? 2048 : 1024); this.sun.shadow.normalBias = .03; this.sun.shadow.bias = -.0004
     this.dome = new THREE.Mesh(new THREE.SphereGeometry(300, 24, 12), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { a: { value: c(0xffffff) }, b: { value: c(0xffffff) }, uNight: U.uNight }, vertexShader: 'varying vec3 v; void main() { v = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: `uniform vec3 a, b; uniform float uNight; varying vec3 v; void main() { vec3 q = floor(v * 90.); float s = fract(sin(dot(q, vec3(12.98, 78.23, 37.7))) * 43758.5); vec3 k = mix(a, b, smoothstep(.0, .5, v.y)); k += step(.994, s) * uNight * smoothstep(.05, .3, v.y); gl_FragColor = vec4(k, 1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
@@ -56,7 +57,7 @@ export class Stage {
   }
   resize() { const w = this.canvas.clientWidth || innerWidth, h = this.canvas.clientHeight || innerHeight, pr = Math.min(devicePixelRatio, [1.25, 1.75, 2][this.quality]); this.r.setPixelRatio(pr); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.fov = w > h ? 34 : 38; this.cam.updateProjectionMatrix(); uPx.value = h * pr / (2 * Math.tan(this.cam.fov * Math.PI / 360)) }
 
-  setQuality(q: Quality) { this.quality = q; this.r.shadowMap.enabled = this.sun.castShadow = q > 0; this.sun.shadow.mapSize.setScalar(q === 2 ? 2048 : 1024); this.sun.shadow.map?.dispose(); this.sun.shadow.map = null; this.frame = 0; this.scene.traverse(o => { const m = (o as THREE.Mesh).material as THREE.Material | undefined; if (m && !Array.isArray(m)) m.needsUpdate = true }); this.resize() }
+  setQuality(q: Quality) { this.quality = q; this.r.shadowMap.enabled = this.sun.castShadow = q > 0 && shadowKind(this.r) !== null; this.sun.shadow.mapSize.setScalar(q === 2 ? 2048 : 1024); this.sun.shadow.map?.dispose(); this.sun.shadow.map = null; this.frame = 0; this.scene.traverse(o => { const m = (o as THREE.Mesh).material as THREE.Material | undefined; if (m && !Array.isArray(m)) m.needsUpdate = true }); this.resize() }
   setCity(city: City) {
     if (this.city) { this.world.dispose(); this.agents.dispose(); this.roads.dispose(); this.cityGroup.clear() }
     this.city = city; this.world = new World(city); this.roads = new Roads(); this.agents = new Agents(city, this.world, [.55, .85, 1][this.quality])
@@ -235,13 +236,18 @@ export class Stage {
     if (this.ghost) { const g = this.ghostAt; this.ghost.position.x += (g.x + g.s / 2 - this.ghost.position.x) * Math.min(1, dt * 22); this.ghost.position.z += (g.y + g.s / 2 - this.ghost.position.z) * Math.min(1, dt * 22); this.ghost.position.y = .06 + Math.abs(Math.sin(this.clock * 3)) * .05 }
     if (this.frame % 2 === 1) this.r.shadowMap.needsUpdate = true; this.r.render(this.scene, this.cam)
   }
+  /** Görüntünün ne kadarı gölgede (0-1): aynı kare gölgeli ve gölgesiz çizilip karşılaştırılır. Yalnız simülatör denetimi kullanır. */
+  shaded() {
+    const N = 96, rt = new THREE.WebGLRenderTarget(N, N), shot = (k: number) => { this.sun.shadow.intensity = k; this.r.shadowMap.needsUpdate = true; this.r.setRenderTarget(rt); this.r.render(this.scene, this.cam); const p = new Uint8Array(N * N * 4); this.r.readRenderTargetPixels(rt, 0, 0, N, N, p); return p }
+    const off = shot(0), on = shot(1); this.r.setRenderTarget(null); rt.dispose(); let n = 0; for (let i = 0; i < off.length; i += 4) if (on[i] + on[i + 1] + on[i + 2] < (off[i] + off[i + 1] + off[i + 2]) * .88 - 2) n++; return n / (N * N)
+  }
   snapGhost() { if (this.ghost) this.ghost.position.set(this.ghostAt.x + this.ghostAt.s / 2, .06, this.ghostAt.y + this.ghostAt.s / 2) }
 }
 const WHEEL = [0xf2715b, 0xf0a92c, 0x4fb3bf, 0x8a6bb0].map(c), WAKE = c(0xffffff)
 
 /** Yapı kartı resimleri ve jüri portreleri: oyunun kendi modellerinden */
 export function thumbnails(keys: string[], size = 200): Record<string, string> {
-  const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); r.setSize(size, size, false); r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = 1.05; r.shadowMap.enabled = true
+  const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); r.setSize(size, size, false); r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = 1.05; r.shadowMap.type = shadowKind(r) ?? THREE.PCFShadowMap; r.shadowMap.enabled = shadowKind(r) !== null
   const s = new THREE.Scene(), sun = new THREE.DirectionalLight(0xfff2da, 2.7), cam = new THREE.PerspectiveCamera(22, 1, .1, 60), mat = toy(), out: Record<string, string> = {}, night = U.uNight.value, snow = U.uSnow.value, dim = U.uDim.value; U.uNight.value = 0; U.uSnow.value = 0; U.uDim.value = 0
   sun.position.set(3, 5, 3.5); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); sun.shadow.normalBias = .02; Object.assign(sun.shadow.camera, { left: -2, right: 2, top: 2.6, bottom: -2 }); s.add(sun, new THREE.HemisphereLight(0xe6f4ff, 0xc2a888, 1.8))
   for (const k of keys) {
