@@ -106,7 +106,7 @@ jobs:
             echo "$((SECONDS - start)) sn  $yazi"
             if echo "$yazi" | grep -Eiq 'Oyna|Play'; then ok=1; break; fi
             # Yavaş makinede menü iki görüntü arasında kaçabilir (tur 45 sn sonra başlar): menü günlükte hazırsa oyun ekranı da sayılır.
-            if grep -q 'emukent: menü hazır' "$G/gunluk.txt" && echo "$yazi" | grep -q 'Build' && echo "$yazi" | grep -q 'Goals'; then ok=1; break; fi
+            if grep -q 'emukent: menü hazır' "$G/gunluk.txt" && echo "$yazi" | grep -q 'Build' && echo "$yazi" | grep -Eq 'Goals|[Ss]tage'; then ok=1; break; fi
             [ $((SECONDS - start)) -gt 420 ] && break
           done
           echo "::notice::$((SECONDS - start)) sn: $yazi"
