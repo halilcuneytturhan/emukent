@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { City } from '../src/sim/city'
 import { CARDS } from '../src/sim/cards'
-import { DEF } from '../src/sim/defs'
+import { BRIDGE_COST, DEF } from '../src/sim/defs'
 import { FOREST, MAPS, rng, SEA } from '../src/sim/maps'
 import { play } from './bot-core'
 
@@ -16,8 +16,8 @@ describe('yerleştirme', () => {
     expect(c.check('ev', far % c.n, (far / c.n) | 0)).toBe('road'); expect(c.check('ruzgar', far % c.n, (far / c.n) | 0)).toBeNull()
   })
   it('para düşer, yıkımda yarısı döner, belediye yıkılamaz', () => {
-    const c = make(), m = c.money, [x, y] = spot(c, 'ev'); c.place('ev', x, y); expect(c.money).toBe(m - 60)
-    expect(c.demolish(x, y)).toBe(true); expect(c.money).toBe(m - 30); expect(c.demolish(...c.map.hall)).toBe(false)
+    const c = make(), m = c.money, [x, y] = spot(c, 'ev'); c.place('ev', x, y); expect(c.money).toBe(m - DEF.ev.cost)
+    expect(c.demolish(x, y)).toBe(true); expect(c.money).toBe(m - DEF.ev.cost / 2); expect(c.demolish(...c.map.hall)).toBe(false)
   })
   it('kıyı yapısı deniz ister, kilitli yapı kurulamaz, simge tek olur', () => {
     const c = new City('serbest', rng(3)); expect(c.check('fener', ...[c.map.hall[0] - 1, c.map.hall[1]] as [number, number])).toBe('coast')
@@ -25,7 +25,7 @@ describe('yerleştirme', () => {
   })
   it('denize çizilen yol köprü fiyatına olur', () => {
     const c = make(); let i = 0; for (; i < c.land.length; i++) { const x = i % c.n, y = (i / c.n) | 0; if (c.land[i] === SEA && x > 0 && y > 0 && x < c.n - 1 && y < c.n - 1) break }
-    expect(c.roadCost(i % c.n, (i / c.n) | 0, 1)).toBe(60)
+    expect(c.roadCost(i % c.n, (i / c.n) | 0, 1)).toBe(BRIDGE_COST)
   })
 })
 describe('kent', () => {

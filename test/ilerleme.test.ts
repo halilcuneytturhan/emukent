@@ -31,7 +31,7 @@ it('kurup yıkmak ve geliştirip yıkmak para kazandırmaz', () => {
   for (const id of ['okul', 'teknopark', 'park', 'fener']) { const m = c.money, b = c.place(id, ...spot(c, id))!; if (upgradable(DEF[id])) { c.upgrade(b); c.upgrade(b) } c.demolish(b.x, b.y); expect(c.money, id).toBeLessThan(m) }
 })
 it('yangın geliştirilmiş iş yerini bozmaz, bir seviye düşürür', () => { const c = new City('koy', rng(1)), b = c.place('dukkan', ...spot(c, 'dukkan'))! as Building; b.lvl = 1; b.fire = 1; c.tick(); expect([c.get(b.uid)?.lvl, Number.isFinite(c.s.pop)]).toEqual([0, true]) })
-it('ilk aşamada fiyatlar sabit, sonra kentle birlikte artar', () => { const c = new City('koy', rng(1)); c.peak = 1500; expect(c.price('okul')).toBe(280); pass(c); expect(c.price('okul')).toBeGreaterThan(560); c.peak = 1e6; expect(c.price('okul')).toBe(2250) })
+it('fiyatlar ilk aşamada en çok %25, sonra kentle birlikte artar; aşama atlarken sıçramaz', () => { const c = new City('koy', rng(1)), top = Math.max(...c.map.goals.map(g => g.k === 'pop' ? g.n : 0)); c.peak = 130; expect(c.price('okul')).toBe(350); c.peak = 1500; expect(c.price('okul')).toBe(440); c.peak = top; const was = c.price('okul'); pass(c); expect(c.price('okul')).toBe(was); c.peak = 1500; expect(c.price('okul')).toBeGreaterThan(700); c.peak = 1e6; expect(c.price('okul')).toBe(2800) })
 it('yer seçici kentin boş araziye çıkan son yolunu kapatmaz', () => {
   const c = new City('vaha', rng(7)); c.money = 1e7; let n = 0
   for (let i = 0; i < 200; i++) { const p = site(c, 'park', ...c.map.hall); if (!p) break; c.place('park', ...p); n++ }

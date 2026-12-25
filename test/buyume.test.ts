@@ -14,7 +14,7 @@ const old = (): Save => { // haritalar büyümeden önceki 34×34'lük Serbest K
 }
 it('eski küçük harita kaydı büyük haritaya taşınır, para ve yapılar korunur', () => {
   const c = City.load(old(), rng(1)), ev = c.list.filter(b => b.id === 'ev'), [hx, hy] = c.map.hall
-  expect(c.n).toBe(51); expect(c.list[0]).toMatchObject({ id: 'belediye', x: hx, y: hy }); expect(ev.map(b => [b.x - hx, b.y - hy, b.lvl])).toEqual([[-4, 1, 1], [4, 3, 0]]); expect(ev.every(b => b.link)).toBe(true)
+  expect(c.n).toBe(72); expect(c.list[0]).toMatchObject({ id: 'belediye', x: hx, y: hy }); expect(ev.map(b => [b.x - hx, b.y - hy, b.lvl])).toEqual([[-4, 1, 1], [4, 3, 0]]); expect(ev.every(b => b.link)).toBe(true)
   const fener = c.list.some(b => b.id === 'fener'); expect(c.money).toBe(306 + (fener ? 0 : DEF.fener.cost)); expect(c.t).toBe(500)
   const d = City.load(c.save(), rng(1)); expect(d.list.length).toBe(c.list.length); expect(d.money).toBe(c.money)
 })
@@ -31,4 +31,12 @@ it('her yapının modeli var ve komşu karoya taşmaz', () => {
 it('yapı ve kart kimlikleri tekildir; her bölümde kıyı yapısı kurulabilir', () => {
   expect(new Set(DEFS.map(d => d.id)).size).toBe(DEFS.length); expect(new Set(CARDS.map(c => c.id)).size).toBe(CARDS.length)
   for (const m of MAPS) { const c = new City(m.id, rng(1)); expect(c.land.some((l, i) => l !== SEA && c.near(i).some(j => c.land[j] === SEA)), m.id).toBe(true) }
+})
+it('hazır yapılar yola bağlı başlar, hiçbirinin altında yol kalmaz', () => {
+  for (const m of MAPS) { const c = new City(m.id, rng(1)); expect(c.list.every(b => b.link), m.id).toBe(true); expect([...c.road.keys()].filter(i => c.road[i] && c.occ[i]), m.id).toEqual([]) }
+})
+it('metro merkeze giden trafiği üstlenir', () => {
+  const c = new City('serbest', rng(1)); c.money = 1e6; const [hx, hy] = c.map.hall, y = hy + 2
+  c.drawRoad(Array.from({ length: 16 }, (_, k) => [hx - 1 - k, y] as [number, number]), 1); const homes = [10, 11, 12, 13, 14].map(k => c.place('ev', hx - k, y + 1)).filter(b => !!b); expect(homes.length).toBeGreaterThan(2)
+  const load = () => { for (const b of homes) b!.pop = 40; c.refresh(); return c.load[c.i(hx - 3, y)] }, was = load(); expect(was).toBeGreaterThan(10); expect(c.place('metro', hx - 9, y + 1)).toBeTruthy(); expect(load()).toBe(0)
 })

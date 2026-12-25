@@ -30,7 +30,7 @@ export function step(c: City) {
   const near = (x: number, y: number) => -Math.hypot(x - hall.x, y - hall.y)
   const cover = (f: string, r: number) => (x: number, y: number) => homes.reduce((a, h) => a + (Math.hypot(h.x - x, h.y - y) <= r && !(c.field as any)[f][c.i(h.x, h.y)] ? 1 + h.pop * .2 : 0), 0) * 10 + near(x, y) * .1
   const farHomes = (x: number, y: number) => Math.min(9, ...homes.map(h => Math.hypot(h.x - x, h.y - y))) * 3 + near(x, y) * .4
-  const can = (id: string) => c.unlocked(id) && spare >= DEF[id].cost + 20
+  const can = (id: string) => c.unlocked(id) && spare >= c.price(id) + 20
   for (const k of g) if (k.k === 'build' && c.goalValue(k) < k.n && can(k.id)) { const d = DEF[k.id]; const f = d.cover && Object.keys(d.cover)[0]; if (force(k.id, f ? cover(f, d.cover![f as 'green']!) : farHomes)) return }
   if (c.avenue && c.t % 6 === 0) { const jam = cells.filter(i => c.road[i] === 1 && c.congestion(i) > .7); if (jam.length && spare > 150) { c.drawRoad(jam.slice(0, 5).map(i => [i % n, (i / n) | 0]), 2) } }
   const pick = (ids: string[], f: (x: number, y: number) => number) => { for (const id of ids) if (can(id) && force(id, f)) return true; return false }
@@ -45,9 +45,9 @@ export function step(c: City) {
   const dirty = c.list.find(b => ['fabrika', 'termik'].includes(b.id)); if (dirty && (dirty.id === 'fabrika' ? s.jobs - 60 > s.workers : s.powerMake - 90 > s.powerUse)) { c.demolish(dirty.x, dirty.y); return }
   if (s.happy > 60 && s.pop > 100 && pick(['otel', 'donmedolap', 'saat'], cover('culture', 6))) return
   const fed = s.powerMake >= s.powerUse && s.waterMake >= s.waterUse // elektriksiz kente ev dikilmez
-  if (fed && (s.cap < s.pop * 1.25 + 14 || s.net > 0 && spare > 500)) { if (can('ev') && best('ev', (x, y) => near(x, y) - c.dirt[c.i(x, y)] * 4 + (c.field.green[c.i(x, y)] ? 3 : 0) + (c.field.school[c.i(x, y)] ? 2 : 0))) return }
+  if (fed && (s.cap < s.pop * 1.25 + 14 || s.net > 0 && spare > c.price('ev') * 7)) { if (can('ev') && best('ev', (x, y) => near(x, y) - c.dirt[c.i(x, y)] * 4 + (c.field.green[c.i(x, y)] ? 3 : 0) + (c.field.school[c.i(x, y)] ? 2 : 0))) return }
   // yer kalmadıysa yol uzat: 3 aralıklı ızgara
-  if (spare > 60 && !free.some(i => !line(i % n, (i / n) | 0) && !c.check('ev', i % n, (i / n) | 0))) {
+  if (spare > c.price('ev') && !free.some(i => !line(i % n, (i / n) | 0) && !c.check('ev', i % n, (i / n) | 0))) {
     let b = 1e9, at = -1
     for (const i of cells) { const x = i % n, y = (i / n) | 0; if (c.road[i] || c.roadCost(x, y, 1) < 0 || !line(x, y) && c.land[i] !== 0) continue; if (!c.near(i).some(j => c.linked[j])) continue; const v = d0(i) + (c.land[i] === 0 ? 9 : 0); if (v < b) { b = v; at = i } }
     if (at >= 0) c.drawRoad([[at % n, (at / n) | 0]], 1)

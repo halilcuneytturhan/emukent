@@ -15,4 +15,4 @@ it('alan yapılarının yazan mutluluğu, evin memnuniyetine gerçekten eklenir'
   const c = new City('koy', rng(1)); c.money = 1e5; const b = put(c, 'ev'); c.tick(); const i = c.i(b.x, b.y)
   for (const f of ['green', 'school', 'health', 'culture', 'transit', 'shop'] as const) { c.field[f][i] = 0; const v = () => c.why(b).find(([k]) => k === f)?.[1] ?? 0, was = v(); c.field[f][i] = 1; expect(v() - was, f).toBe(JOY[f]) }
 })
-it('her yapı oyuncuya somut bir şey vadeder', () => { for (const d of DEFS) if (d.id !== 'belediye') expect(!!d.cap || !!d.jobs || d.power! > 0 || d.water! > 0 || joy(d) > 0 || !!d.cover?.fire || !!d.tourism || !!d.clean, d.id).toBe(true) })
+it('her yapı oyuncuya somut bir şey vadeder', () => { for (const d of DEFS) if (d.id !== 'belediye' && !d.vip) expect(!!d.cap || !!d.jobs || d.power! > 0 || d.water! > 0 || joy(d) > 0 || !!d.cover?.fire || !!d.tourism || !!d.clean, d.id).toBe(true) })

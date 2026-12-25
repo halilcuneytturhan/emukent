@@ -27,7 +27,7 @@ const starRow = (n: number) => h('div.srow', null, ...[1, 2, 3].map(i => icon(I.
 export function mainMenu(game: Game, open: (id: string, fresh: boolean) => void, rebuild: () => void) {
   const last = progress.last && progress.saves[progress.last] ? MAPS.find(m => m.id === progress.last)! : null, el = h('div.mainmenu', null, h('img.mlogo', { src: './brand/logo.png', alt: 'Emu Kent' }), h('div.mstack', null,
     last ? btn('gold.big', L('Devam et', 'Continue'), I.play, () => { audio.play('open'); open(last.id, false) }) : btn('gold.big', L('Oyna', 'Play'), I.play, () => { audio.play('open'); open('koy', true) }), last ? h('small.msub', null, `${t(last.name)} · ${num(progress.saves[last.id].b.reduce((a, b) => a + b[5], 0))} ${L('nüfus', 'residents')}${stageOf(last)}`) : null,
-    btn('cream.big', L('Bölümler', 'Chapters'), I.map, () => { audio.play('open'); chapters(open) }), h('div.mrow', null, btn('glass', L('Serbest', 'Free play'), I.house, () => { audio.play('open'); start(MAPS.find(m => m.sandbox)!, open) }), btn('glass', L('Mağaza', 'Shop'), I.bag, () => { audio.play('open'); shop(false) }), btn('glass', L('Ayarlar', 'Settings'), I.gear, () => { audio.play('open'); settingsSheet(game, rebuild) }))))
+    btn('cream.big', L('Bölümler', 'Chapters'), I.map, () => { audio.play('open'); chapters(open) }), h('div.mrow', null, btn('glass', L('Serbest', 'Free play'), I.house, () => { audio.play('open'); free(open) }), btn('glass', L('Mağaza', 'Shop'), I.bag, () => { audio.play('open'); shop(false) }), btn('glass', L('Ayarlar', 'Settings'), I.gear, () => { audio.play('open'); settingsSheet(game, rebuild) }))))
   if (dailyOpen() && jobsDone() < 3) el.querySelector('.cream.big')!.append(h('em.jobs', { 'aria-label': L('Günün işleri', 'Daily jobs') }, `${jobsDone()}/3`))
   return el
 }
@@ -50,7 +50,12 @@ export function journey() {
 }
 function start(m: MapDef, open: (id: string, fresh: boolean) => void) {
   const s = progress.saves[m.id]; if (!s) { open(m.id, true); return }
-  const pop = Math.round(s.b.reduce((a, b) => a + b[5], 0)); modal({ title: t(m.name), body: h('p', null, L(`Burada ${num(pop)} nüfuslu bir kentin var. Kaldığın yerden sürdür ya da baştan başla.`, `You have a city of ${num(pop)} here. Carry on or start over.`)), acts: [[L('Baştan başla', 'Start over'), 'ghost', () => modal({ title: L('Emin misin?', 'Are you sure?'), body: h('p', null, L('Bu kent silinecek. Yıldızların kalır.', 'This city will be deleted. You keep your stars.')), acts: [[L('Vazgeç', 'Cancel'), 'cream', () => {}], [L('Sil ve başla', 'Delete and start'), 'red', () => open(m.id, true)]] })], [L('Sürdür', 'Continue'), 'gold', () => open(m.id, false)]] })
+  const pop = Math.round(s.b.reduce((a, b) => a + b[5], 0)); modal({ title: t(m.name), body: h('p', null, L(`Burada ${num(pop)} nüfuslu bir kentin var. Kaldığın yerden sürdür ya da baştan başla.`, `You have a city of ${num(pop)} here. Carry on or start over.`)), acts: [...(m.vip && !progress.vip ? [] : [[L('Baştan başla', 'Start over'), 'ghost', () => modal({ title: L('Emin misin?', 'Are you sure?'), body: h('p', null, L('Bu kent silinecek. Yıldızların kalır.', 'This city will be deleted. You keep your stars.')), acts: [[L('Vazgeç', 'Cancel'), 'cream', () => {}], [L('Sil ve başla', 'Delete and start'), 'red', () => open(m.id, true)]] })] as [string, string, () => void]]), [L('Sürdür', 'Continue'), 'gold', () => open(m.id, false)]] })
+}
+/** Serbest Kent: üyede üç ayrı harita. Üye olmayan doğrudan ilkine girer; üyeliği biten eski kentlerini oynamayı sürdürür. */
+function free(open: (id: string, fresh: boolean) => void) {
+  const list = MAPS.filter(m => m.sandbox); if (!progress.vip && !list.some(m => m.vip && progress.saves[m.id])) { start(list[0], open); return } let sh: { close: () => void }
+  sh = sheet({ title: L('Serbest Kentler', 'Free Cities'), body: h('div.maps', null, ...list.map(m => { const s = progress.saves[m.id], ok = !m.vip || progress.vip || !!s; return h('button.map' + (ok ? '' : '.lock'), { type: 'button', onclick: () => { audio.play('open'); sh.close(); if (ok) start(m, open); else shop(false) } }, mini(m), h('div.minfo', null, h('small', null, s ? `${t(RANKS.filter(r => s.peak >= r.pop).at(-1)!.name)} · ${num(s.b.reduce((a, b) => a + b[5], 0))} ${L('nüfus', 'residents')}` : L('Yeni kent', 'New city')), h('b', null, t(m.name)), h('span', null, t(m.story)), ok ? null : h('div.need', null, icon(I.lock), L('Başkan Üyeliği ile açılır', 'Opens with Mayor Membership')))) })) })
 }
 export function chapters(open: (id: string, fresh: boolean) => void) {
   const st = totalStars(), list = MAPS.filter(m => !m.sandbox); let sh: { close: () => void }
@@ -58,7 +63,7 @@ export function chapters(open: (id: string, fresh: boolean) => void) {
 }
 export function badges() { sheet({ title: L('Rozetler', 'Badges') + ` ${progress.badges.length}/${BADGES.length}`, body: h('div.badges', null, ...BADGES.map(b => { const on = progress.badges.includes(b.id); return h('div.badge' + (on ? '.on' : ''), null, icon(I[on ? b.ic : 'lock']), h('b', null, t(b.name)), h('small', null, t(b.desc))) })) }) }
 /** Yapı resimleri açılışta bir kez üretilir */
-let pics: Record<string, string> = {}
+export let pics: Record<string, string> = {}
 export const usePics = (p: Record<string, string>) => { pics = p }
 /** Görev sayfası: harita, yıldızlar, varsa yenilik ve her görev kendi resmi ve ödülüyle. Bölüme girerken ve aşama atlayınca açılır. */
 function goalPage(c: City, o: { title: string; over: string; text: string; news?: [Icon, string]; go: () => void; label: string }) {

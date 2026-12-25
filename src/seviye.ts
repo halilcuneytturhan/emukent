@@ -19,7 +19,7 @@ export const title = (l: number) => TITLES.filter(t => l >= t[0]).at(-1)![1]
 export const XP = { goal: [20, 35, 50], jury: [100, 150, 250], task: 30, card: 6, badge: 25, daily: 40, day: 60 }
 const tidy = (n: number) => Math.round(n / 10) * 10
 /** Seviye atlama armağanı: kentin fiyatlarına göre, bir iki yapılık altın */
-export const levelGold = (l: number, c: City) => tidy(Math.min(30000, (250 + l * 50) * c.landValue))
+export const levelGold = (l: number, c: City) => tidy(Math.min(18000, (150 + l * 30) * c.landValue))
 
 // ---- günün işleri
 export type Job = 'build' | 'home' | 'work' | 'green' | 'goal' | 'card' | 'grow' | 'upgrade' | 'road'
@@ -38,7 +38,7 @@ export function daily(day = today()): Daily {
 }
 export const jobsDone = (d = daily()) => d.jobs.filter(j => j.v >= j.n).length
 /** Bir işin ve bütün günün altını; her yedinci günde sandık üç kat dolu */
-export const jobGold = (c: City) => tidy(Math.min(12000, (150 + c.peak * .8) * c.landValue))
+export const jobGold = (c: City) => tidy(Math.min(7000, (90 + c.peak * .5) * c.landValue))
 export const dayGold = (c: City, days: number) => jobGold(c) * (days % 7 ? 2 : 6)
 const CAT: Partial<Record<Cat, Job>> = { konut: 'home', is: 'work', yesil: 'green' }
 export interface News { k: 'level' | 'job' | 'day'; n: number; gold: number; job?: Job }

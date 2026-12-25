@@ -14,7 +14,7 @@ if (ne === 'ham') {
     add('juri', 'G.hud.onJury()', 9500)
     add('uyelik', 'G.hud.shop()', 3000)
     add('uyelik-aylik', 'G.hud.shop()', 2000, "document.querySelectorAll('.sheet .rad')[1].closest('button').click()", 1500)
-    add('altin', 'G.hud.shop()', 2000, "[...document.querySelectorAll('.sheet *')].find(e=>/5[.,]000/.test(e.textContent)&&e.children.length<4).scrollIntoView({block:'center'})", 1500)
+    add('altin', 'G.hud.shop()', 2000, "[...document.querySelectorAll('.sheet *')].find(e=>/3[.,]000/.test(e.textContent)&&e.children.length<4).scrollIntoView({block:'center'})", 1500)
   }
   // bölümler: her biri kendi mevsimi ve ışığıyla
   for (const [m, t, d, z, x, y, a, w = ''] of [['koy', 220, .4, 17, 12, 15, -.5], ['vadi', 260, .36, 19, 13, 12, -.9], ['ada', 260, .44, 20, 12, 13, -.4], ['liman', 260, .745, 19, 14, 12, -.7], ['yayla', 330, .42, 20, 13, 14, -.5, '&w=snow'], ['baskent', 500, .95, 20, 16, 16, -.5]])

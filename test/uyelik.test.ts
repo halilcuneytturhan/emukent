@@ -42,20 +42,20 @@ it('geri yükleme yalnız etkin üyelikte olumlu döner', async () => {
   await init(); expect(await gelir.restore()).toBe(false); s.member = true; expect([await gelir.restore(), progress.vip]).toEqual([true, true])
 })
 it('altın paketi bir kez verilir: yanıt, dinleyici ve sonraki açılış aynı işlemi getirse de', async () => {
-  await init(); s.buy = async () => { s.tx = [tx('rc-1')]; s.listen(info()) }; expect(await gelir.buy(gelir.PACKS[0].id)).toBe('ok'); s.listen(info()); await init(); await settle(); expect([game.city.money, told]).toEqual([5000, ['gold']])
+  await init(); s.buy = async () => { s.tx = [tx('rc-1')]; s.listen(info()) }; expect(await gelir.buy(gelir.PACKS[0].id)).toBe('ok'); s.listen(info()); await init(); await settle(); expect([game.city.money, told]).toEqual([3000, ['gold']])
 })
 it('aynı paket ikinci kez alınınca yeniden verilir', async () => {
-  await init(); for (const n of [1, 2]) { s.buy = async () => { s.tx = [...s.tx, tx('rc-' + n)] }; await gelir.buy(gelir.PACKS[0].id) } expect(game.city.money).toBe(10000)
+  await init(); for (const n of [1, 2]) { s.buy = async () => { s.tx = [...s.tx, tx('rc-' + n)] }; await gelir.buy(gelir.PACKS[0].id) } expect(game.city.money).toBe(6000)
 })
 it('altmıştan çok alışverişten sonra eski paketler yeniden verilmez', async () => {
-  await init(); s.tx = Array.from({ length: 70 }, (_, i) => tx('rc-' + i)); s.listen(info()); await settle(); s.listen(info()); await settle(); expect(game.city.money).toBe(350000)
+  await init(); s.tx = Array.from({ length: 70 }, (_, i) => tx('rc-' + i)); s.listen(info()); await settle(); s.listen(info()); await settle(); expect(game.city.money).toBe(210000)
 })
-it('ödeme alınıp uygulama kapanırsa altın sonraki açılışta gelir', async () => { await init(); game.playing = false; s.tx = [tx('rc-9', 1)]; await init(); expect(progress.vault).toBe(25000) })
+it('ödeme alınıp uygulama kapanırsa altın sonraki açılışta gelir', async () => { await init(); game.playing = false; s.tx = [tx('rc-9', 1)]; await init(); expect(progress.vault).toBe(12000) })
 it('onay bekleyen paket onaylanınca gelir', async () => {
-  await init(); s.buy = async () => { throw Object.assign(new Error('bekliyor'), { code: '20' }) }; expect(await gelir.buy(gelir.PACKS[0].id)).toBe('pending'); expect(game.city.money).toBe(0); s.tx = [tx('rc-3')]; s.listen(info()); await settle(); expect(game.city.money).toBe(5000)
+  await init(); s.buy = async () => { throw Object.assign(new Error('bekliyor'), { code: '20' }) }; expect(await gelir.buy(gelir.PACKS[0].id)).toBe('pending'); expect(game.city.money).toBe(0); s.tx = [tx('rc-3')]; s.listen(info()); await settle(); expect(game.city.money).toBe(3000)
 })
 it('oyun silinip yeniden kurulunca eski paketler verilmez, yenisi verilir', async () => {
-  s.tx = [tx('eski', 2, '2026-11-01T09:00:00Z')]; await init(); await gelir.restore(); expect(game.city.money).toBe(0); s.buy = async () => { s.tx = [tx('eski-2', 2, '2026-11-02T09:00:00Z'), ...s.tx, tx('yeni')] }; await gelir.buy(gelir.PACKS[0].id); expect(game.city.money).toBe(5000)
+  s.tx = [tx('eski', 2, '2026-11-01T09:00:00Z')]; await init(); await gelir.restore(); expect(game.city.money).toBe(0); s.buy = async () => { s.tx = [tx('eski-2', 2, '2026-11-02T09:00:00Z'), ...s.tx, tx('yeni')] }; await gelir.buy(gelir.PACKS[0].id); expect(game.city.money).toBe(3000)
 })
 it('vazgeçme hata sayılmaz, hata altın vermez', async () => {
   await init(); s.buy = async () => { throw Object.assign(new Error(''), { code: '1' }) }; expect(await gelir.buy(gelir.PACKS[0].id)).toBe('cancel'); s.buy = async () => { throw new Error('ağ') }; expect(await gelir.buy(gelir.PACKS[0].id)).toBe('error'); expect(game.city.money).toBe(0)

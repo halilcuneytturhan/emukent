@@ -4,7 +4,8 @@ import { L, num } from '../i18n'
 import { progress } from '../store'
 import { btn, h, icon } from './dom'
 import { I } from './icons'
-import { privacy } from './menu'
+import { DEFS } from '../sim/defs'
+import { pics, privacy } from './menu'
 import { modal, sheet } from './sheet'
 
 const info = (title: string, text: string) => modal({ title, body: h('p', null, text), acts: [[L('Tamam', 'OK'), 'gold', () => {}]] })
@@ -27,7 +28,12 @@ export function shop(inCity: boolean, onClose?: () => void) {
     return h('div.srow2.free', null, icon(I.coin), h('div', null, h('b', null, `+${num(n)} ${L('altın', 'gold')}`), h('small', null, L('Kısa bir reklam izle', 'Watch a short ad'))), b)
   }
   const membership = () => {
-    const perks = h('ul', null, h('li', null, L('Bölüm aralarında reklam çıkmaz', 'No ads between chapters')))
+    const decor = DEFS.filter(d => d.vip), perks = h('div', null, h('div.vpics', null, ...['belediyealtin', ...decor.map(d => d.id)].map(k => h('img', { src: pics[k], alt: '' }))), h('ul', null, ...[
+      L('Belediyen altın kubbeli olur', 'Your town hall gets golden domes'),
+      L(`${decor.length} özel süs: Kur → Simge`, `${decor.length} exclusive decorations: Build → Icons`),
+      L('İki yeni serbest kent: karlı ve tropik', 'Two more free cities: snowy and tropical'),
+      L('Sen yokken 8 saate kadar gelir (normalde 2)', 'Income for up to 8 hours away (normally 2)'),
+      L('Bölüm aralarında reklam çıkmaz', 'No ads between chapters')].map(x => h('li', null, x))), h('p.fine', null, L('Üyelik biterse kurduğun süsler ve kentlerin sende kalır.', 'If your membership ends, you keep the decorations and cities you built.')))
     const head = h('h4', null, icon(I.star), L('Başkan Üyeliği', 'Mayor Membership'))
     if (progress.vip) return h('div.vip', null, head, perks, h('div.owned', null, icon(I.check), L('Üyeliğin sürüyor', 'You are a member')), btn('link', L('Aboneliği yönet', 'Manage subscription'), null, () => void gelir.manage().then(draw)))
     if (!gelir.items[plan]) plan = gelir.SUBS.find(id => gelir.items[id])!

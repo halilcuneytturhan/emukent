@@ -14,7 +14,7 @@ const P = 'com.emukent.app.', NATIVE = Capacitor.isNativePlatform(), DEV = impor
 /** Başkan Üyeliği: aynı abonelik grubunda iki plan. İkisi de RevenueCat'te `baskan` hakkına (entitlement) bağlıdır; süre bitince hak kapanır. */
 export const HAK = 'baskan'
 export const YEAR = P + 'baskan.yillik', MONTH = P + 'baskan.aylik', SUBS = [YEAR, MONTH]
-export const PACKS = [{ id: P + 'altin.kese', n: 5000 }, { id: P + 'altin.sandik', n: 25000 }, { id: P + 'altin.hazine', n: 100000 }] as const
+export const PACKS = [{ id: P + 'altin.kese', n: 3000 }, { id: P + 'altin.sandik', n: 12000 }, { id: P + 'altin.hazine', n: 40000 }] as const
 const UNIT = { r: (import.meta.env.VITE_ADMOB_REWARDED as string) || '', i: (import.meta.env.VITE_ADMOB_INTERSTITIAL as string) || '' }
 const N = registerPlugin<Plugin>('Gelir')
 export const items: Record<string, Item> = {}; const goods: Record<string, PurchasesStoreProduct> = {}
@@ -102,7 +102,7 @@ async function full(k: 'r' | 'i') {
 export const canReward = () => adsOk && (DEV || !!UNIT.r)
 export const WAIT = 180, PER_DAY = 12
 export const supportWait = () => { if (progress.ad.day !== day()) return 0; if (progress.ad.n >= PER_DAY) return Infinity; return Math.max(0, Math.ceil(WAIT - (Date.now() - progress.ad.at) / 1000)) }
-export const supportGold = () => { const v = Math.max(250, game.city.s.net * 120); return Math.round(Math.min(v, 6000) / 10) * 10 }
+export const supportGold = () => { const v = Math.max(120, game.city.s.net * 60); return Math.round(Math.min(v, 3000) / 10) * 10 }
 export async function support() {
   if (supportWait()) return 0; const n = supportGold(); if (!(await full('r')).earned) return 0
   progress.ad = { day: day(), n: progress.ad.day === day() ? progress.ad.n + 1 : 1, at: Date.now() }; game.city.money += n; await game.save(); await saveProgress(); return n

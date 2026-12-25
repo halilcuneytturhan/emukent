@@ -33,7 +33,8 @@ export class Stage {
   private born = new Map<number, number>(); private rev = -1; private roadRev = ''; private anim = 0; private clock = 0; private frame = 0; private cityGroup = new THREE.Group()
   day = .4; dayLock = false; weather: 'clear' | 'rain' | 'snow' = 'clear'; private weatherT = 70
   tx = 11; tz = 11; dist = 30; yaw = -.5; private vx = 0; private vz = 0; private goal: { x: number; z: number; d: number; yaw?: number } | null = null; orbit = 0; pitchBias = 0; lift = 0; private tilt = 0
-  mode: Mode = 'view'; onTap: (x: number, y: number, b?: Building) => void = () => {}; onPaint: (p: 'start' | 'move' | 'end', x: number, y: number) => void = () => {}; onGhost: (x: number, y: number) => void = () => {}; onMove: () => void = () => {}; onHold: () => void = () => {}
+  /** Başkan Üyesi: belediye altın kubbeli çizilir */
+  regal = false; mode: Mode = 'view'; onTap: (x: number, y: number, b?: Building) => void = () => {}; onPaint: (p: 'start' | 'move' | 'end', x: number, y: number, b?: Building) => void = () => {}; onGhost: (x: number, y: number) => void = () => {}; onMove: () => void = () => {}; onHold: () => void = () => {}
   private ghost: THREE.Mesh | null = null; private ghostAt = { x: 0, y: 0, s: 1, id: '' }; private ghostMat = toy({ transparent: true, opacity: .82 }); private ring: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>; private tiles: THREE.InstancedMesh; private tileMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: .6, depthWrite: false })
   private over: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial> | null = null; overlay: Overlay = null; private marks = new Map<number, THREE.Sprite>(); private markTex: Record<string, THREE.Texture> = {}; interactive = true
 
@@ -60,11 +61,11 @@ export class Stage {
     if (this.city) { this.world.dispose(); this.agents.dispose(); this.roads.dispose(); this.cityGroup.clear() }
     this.city = city; this.world = new World(city); this.roads = new Roads(); this.agents = new Agents(city, this.world, [.55, .85, 1][this.quality])
     this.cityGroup.add(this.world.group, this.roads.group, this.agents.group); U.uSnow.value = this.world.theme.snow
-    this.tx = city.map.hall[0] + 1; this.tz = city.map.hall[1] + 1.5; this.dist = this.maxDist * .5; this.yaw = -.5; this.tilt = 0; this.goal = null; this.rev = -1; this.roadRev = ''; this.born.clear(); this.day = .4; this.weather = 'clear'; this.weatherT = 60 + Math.random() * 60
+    this.tx = city.map.hall[0] + 1; this.tz = city.map.hall[1] + 1.5; this.dist = Math.min(44, this.maxDist * .5); this.yaw = -.5; this.tilt = 0; this.goal = null; this.rev = -1; this.roadRev = ''; this.born.clear(); this.day = .4; this.weather = 'clear'; this.weatherT = 60 + Math.random() * 60
     for (const s of this.marks.values()) this.scene.remove(s); this.marks.clear(); this.setOverlay(null); this.setGhost(null); this.path(null)
     this.sync(true)
   }
-  get maxDist() { return (this.city?.n ?? 24) * (this.cam.aspect < .8 ? 2.5 : 1.7) }
+  get maxDist() { return Math.min(150, (this.city?.n ?? 24) * (this.cam.aspect < .8 ? 2.5 : 1.7)) }
   /** yapının bakış yönü: yola, kıyı yapıları denize sırtını döner */
   facing(id: string, x: number, y: number) {
     const C = this.city!, s = DEF[id].size, side = (f: (i: number) => boolean) => { const o = [0, 0, 0, 0]; for (let k = 0; k < s; k++) [[x + k, y + s], [x + s, y + k], [x + k, y - 1], [x - 1, y + k]].forEach(([a, b], d) => { if (C.in(a, b) && f(C.i(a, b))) o[d]++ }); return o }
@@ -80,13 +81,13 @@ export class Stage {
     this.agents.refresh(); this.pushBodies(); this.lamps(); this.paintOverlay()
   }
   private lastOcc = ''
-  private lamps() { const l: THREE.Vector3[] = []; for (const b of this.city!.list) if (['donmedolap', 'stadyum', 'belediye', 'carsi', 'meydan', 'saat', 'muze', 'otel', 'avm', 'sinema', 'kale', 'uzay', 'akvaryum', 'marina', 'universite', 'amfi', 'heykel'].includes(b.id)) { const s = DEF[b.id].size / 2; l.push(new THREE.Vector3(b.x + s, .5, b.y + s), new THREE.Vector3(b.x + s * .4, .3, b.y + s * 1.8), new THREE.Vector3(b.x + s * 1.6, .3, b.y + s * 1.8)) } this.fx.lamps(this.roads.lamps, l) }
+  private lamps() { const l: THREE.Vector3[] = []; for (const b of this.city!.list) if (['donmedolap', 'stadyum', 'belediye', 'carsi', 'meydan', 'saat', 'muze', 'otel', 'avm', 'sinema', 'kale', 'uzay', 'akvaryum', 'marina', 'universite', 'amfi', 'heykel', 'emuaile', 'kameriye', 'kemer', 'isikhavuz'].includes(b.id)) { const s = DEF[b.id].size / 2; l.push(new THREE.Vector3(b.x + s, .5, b.y + s), new THREE.Vector3(b.x + s * .4, .3, b.y + s * 1.8), new THREE.Vector3(b.x + s * 1.6, .3, b.y + s * 1.8)) } this.fx.lamps(this.roads.lamps, l) }
   private pushBodies() {
     const C = this.city!; this.anim = 0; this.bodies.begin()
     for (const b of C.list) {
       const s = DEF[b.id].size / 2, t = (this.clock - (this.born.get(b.uid) ?? -9)) / .65; const up = DEF[b.id].cap ? 0 : b.lvl; let sx = 1, sy = 1
       if (t < 1) { this.anim++; const e = 1 - Math.pow(2, -9 * t) * Math.cos(t * 11); sy = Math.max(.02, e); sx = 1 + (1 - e) * .22 * (t < .5 ? -1 : .5) }
-      this.bodies.get(modelKey(b.id, b.lvl, b.v)).push(b.x + s, 0, b.y + s, this.facing(b.id, b.x, b.y), sx, TINTS[b.v % TINTS.length], 0, 0, sy * (1 + up * .07), b.link ? (b.v % 997) / 997 : -1)
+      this.bodies.get(this.regal && b.id === 'belediye' ? 'belediyealtin' : modelKey(b.id, b.lvl, b.v)).push(b.x + s, 0, b.y + s, this.facing(b.id, b.x, b.y), sx, TINTS[b.v % TINTS.length], 0, 0, sy * (1 + up * .07), b.link ? (b.v % 997) / 997 : -1)
       if (up) this.bodies.get(`rutbe${DEF[b.id].size}${up}`).push(b.x + s, 0, b.y + s, 0, sx, undefined, 0, 0, sy)
     }
     this.bodies.end()
@@ -96,20 +97,23 @@ export class Stage {
   fireworks(n = 9) { for (let i = 0; i < n; i++) setTimeout(() => { if (this.city) this.fx.firework(this.tx + (Math.random() - .5) * this.dist * .28, this.tz + (Math.random() - .5) * this.dist * .28) }, i * 330) }
 
   // ---- hayalet, yol önizlemesi, katman
-  setGhost(id: string | null, x = 0, y = 0, ok = true) {
+  setGhost(id: string | null, x = 0, y = 0, ok = true, b?: Building) {
     U.uGrid.value = id || this.mode === 'paint' ? 1 : 0
     if (!id) { if (this.ghost) this.scene.remove(this.ghost); this.ghost = null; this.ghostAt.id = ''; this.ring.visible = false; this.tiles.count = 0; return }
-    const d = DEF[id], s = d.size; if (this.ghostAt.id !== id) { if (this.ghost) this.scene.remove(this.ghost); this.ghost = new THREE.Mesh(model(modelKey(id, 0, 0)), this.ghostMat); this.ghost.renderOrder = 7; this.scene.add(this.ghost) }
+    const d = DEF[id], s = d.size; if (this.ghostAt.id !== id) { if (this.ghost) this.scene.remove(this.ghost); this.ghost = new THREE.Mesh(model(b ? modelKey(id, b.lvl, b.v) : modelKey(id, 0, 0)), this.ghostMat); this.ghost.renderOrder = 7; this.scene.add(this.ghost) }
     this.ghostAt = { x, y, s, id }; this.ghostMat.color.set(ok ? 0xffffff : 0xff9a8a); this.ghostMat.emissive.set(ok ? 0x0a3a1a : 0x5a1008); this.ghost!.rotation.y = this.facing(id, x, y)
     const C = this.city!, r = d.cover ? Math.max(...Object.values(d.cover)) : d.pollution ? d.pollution + 1.5 : 0, cells: [number, number, number][] = []
     for (let j = 0; j < s; j++) for (let k = 0; k < s; k++) cells.push([x + k, y + j, ok ? 0x5df08a : 0xff5a44])
-    const helped = this.reach(id, x, y); for (const b of helped) cells.push([b.x, b.y, d.pollution ? 0xff8a5a : 0xffd257])
+    if (b) for (let j = 0; j < s; j++) for (let k = 0; k < s; k++) cells.push([b.x + k, b.y + j, 0xffd257])
+    const helped = this.reach(id, x, y, b && !d.cap ? b.lvl : 0); for (const b of helped) cells.push([b.x, b.y, d.pollution ? 0xff8a5a : 0xffd257])
     this.setTiles(cells); this.ring.visible = r > 0; this.ring.position.set(x + s / 2, .08, y + s / 2); this.ring.scale.setScalar(r + s / 2); this.ring.material.color.set(d.pollution ? 0xff7a55 : 0xfff4dc); void C
   }
   /** yarıçaptaki konutlar */
   reach(id: string, x: number, y: number, lvl = 0) { const d = DEF[id], r = d.cover ? Math.max(...Object.values(d.cover)) + lvl : d.pollution ? d.pollution + 1.5 : 0, s = d.size - 1; return r ? this.city!.list.filter(b => DEF[b.id].cap && Math.hypot(Math.max(x - b.x, 0, b.x - x - s), Math.max(y - b.y, 0, b.y - y - s)) <= r + .3) : [] }
   private setTiles(cells: [number, number, number][]) { const M = new THREE.Matrix4(), k = c(0); this.tiles.count = Math.min(512, cells.length); cells.slice(0, 512).forEach(([x, y, col], i) => { this.tiles.setMatrixAt(i, M.makeTranslation(x + .5, ROAD_Y + .022, y + .5)); this.tiles.setColorAt(i, k.set(col)) }); this.tiles.instanceMatrix.needsUpdate = true; if (this.tiles.instanceColor) this.tiles.instanceColor.needsUpdate = true }
-  path(cells: [number, number, boolean][] | null) { U.uGrid.value = cells || this.mode !== 'view' ? 1 : 0; this.setTiles((cells ?? []).map(([x, y, ok]) => [x, y, ok ? 0xffc64a : 0xff5a44])) }
+  path(cells: [number, number, boolean][] | null) { this.tileMat.depthTest = true; U.uGrid.value = cells || this.mode !== 'view' ? 1 : 0; this.setTiles((cells ?? []).map(([x, y, ok]) => [x, y, ok ? 0xffc64a : 0xff5a44])) }
+  /** Yıkılacak karolar: yapıların üstünden de görünen kırmızı örtü */
+  doom(cells: [number, number][]) { this.path([]); this.tileMat.depthTest = false; this.setTiles(cells.map(([x, y]) => [x, y, 0xff3b26])) }
   select(b: Building | null) { if (!b) { this.ring.visible = false; this.tiles.count = 0; return } const d = DEF[b.id], s = d.size, r = d.cover ? Math.max(...Object.values(d.cover)) : 0; const cells: [number, number, number][] = []; for (let j = 0; j < s; j++) for (let k = 0; k < s; k++) cells.push([b.x + k, b.y + j, 0xffd257]); this.setTiles(cells); this.ring.visible = r > 0; this.ring.position.set(b.x + s / 2, .08, b.y + s / 2); this.ring.scale.setScalar(r + s / 2); this.ring.material.color.set(0xfff4dc) }
   setOverlay(o: Overlay) { this.overlay = o; U.uDim.value = o ? 1 : 0; this.paintOverlay() }
   paintOverlay() {
@@ -163,7 +167,7 @@ export class Stage {
       if (!this.interactive || !this.city) return; el.setPointerCapture?.(e.pointerId); this.ptr.set(e.pointerId, { x: e.clientX, y: e.clientY }); this.goal = null; this.vx = this.vz = 0; last = performance.now()
       if (this.ptr.size === 1) {
         moved = 0; start = { x: e.clientX, y: e.clientY }; const g = this.ground(e.clientX, e.clientY); act = 'pan'
-        if (this.mode === 'paint' && g && e.button === 0) { act = 'paint'; this.onPaint('start', Math.floor(g.x), Math.floor(g.z)) }
+        if (this.mode === 'paint' && g && e.button === 0) { act = 'paint'; this.onPaint('start', Math.floor(g.x), Math.floor(g.z), this.pickB(e.clientX, e.clientY)) }
         else if (this.mode === 'ghost' && g && this.ghostAt.id) { const cx = this.ghostAt.x + this.ghostAt.s / 2, cz = this.ghostAt.y + this.ghostAt.s / 2; if (Math.hypot(g.x - cx, g.z - cz) < this.ghostAt.s / 2 + .9 + this.dist * .012) { act = 'ghost'; off = { x: cx - g.x, z: cz - g.z } } }
         clearTimeout(hold); if (act === 'pan') { if (e.button === 2) act = 'turn'; else hold = window.setTimeout(() => { if (act === 'pan' && moved <= 7 && this.ptr.size === 1) { act = 'turn'; this.onHold() } }, 320) }
       } else if (this.ptr.size === 2) { clearTimeout(hold); if (act === 'paint') this.onPaint('end', -1, -1); act = 'none'; pin = two(); moved = 99 }

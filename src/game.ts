@@ -6,7 +6,7 @@ import { Stage } from './gfx/stage'
 import { City, type Ev, type Save } from './sim/city'
 import { bonus, count, earn, follow, level, XP, type News } from './seviye'
 import { progress, saveCity, saveProgress, settings } from './store'
-export interface Listener { event?(e: Ev): void; badge?(id: string): void; news?(n: News): void; tick?(): void }
+export interface Listener { event?(e: Ev): void; badge?(id: string): void; news?(n: News): void; tick?(): void; member?(): void }
 export const buzz = (k: 'light' | 'medium' | 'ok' | 'warn' = 'light') => { if (!settings.haptics) return; void (k === 'ok' || k === 'warn' ? Haptics.notification({ type: k === 'ok' ? NotificationType.Success : NotificationType.Warning }) : Haptics.impact({ style: k === 'light' ? ImpactStyle.Light : ImpactStyle.Medium })).catch(() => {}) }
 /** Oyun döngüsü: simülasyonu ilerletir, sahneyi çizer, olayları arayüze iletir */
 export class Game {
@@ -18,10 +18,10 @@ export class Game {
     document.addEventListener('visibilitychange', () => document.hidden ? hide() : show()); void App.addListener('appStateChange', s => s.isActive ? show() : hide()); addEventListener('pagehide', hide)
   }
   open(id: string | Save, playing: boolean) {
-    this.city = typeof id === 'string' ? new City(id) : City.load(id); this.playing = playing; this.city.bonus = playing ? bonus(level().l) : 0; this.speed = 1; this.paused = false; this.acc = 0; this.since = 0; this.stage.setCity(this.city); return this.city
+    this.city = typeof id === 'string' ? new City(id) : City.load(id); this.playing = playing; this.city.vip = this.stage.regal = progress.vip; this.city.bonus = playing ? bonus(level().l) : 0; this.speed = 1; this.paused = false; this.acc = 0; this.since = 0; this.stage.setCity(this.city); return this.city
   }
   private frame(dt: number) {
-    if (!this.city) return; const sp = this.paused ? 0 : this.speed
+    if (!this.city) return; if (this.city.vip !== progress.vip) { this.city.vip = this.stage.regal = progress.vip; this.stage.sync(true); this.ui.member?.() } const sp = this.paused ? 0 : this.speed
     if (sp) { this.acc += dt * sp; let n = 0; while (this.acc >= 1 && n++ < 5) { this.acc -= 1; this.city.tick(); if (this.playing) { this.badges(); this.ui.tick?.(); if (++this.since >= 15) void this.save() } } }
     this.flush(); this.stage.update(dt, dt * Math.min(sp, 2.5))
     if (this.stage.quality && dt > .045) { if (++this.slow > 240) { this.slow = 0; this.stage.r.setPixelRatio(Math.max(1, this.stage.r.getPixelRatio() * .8)) } } else this.slow = Math.max(0, this.slow - 1)
@@ -29,9 +29,10 @@ export class Game {
   /** biriken sim olaylarını işle */
   flush() {
     const ev = this.city.events; if (!ev.length) return; this.city.events = []
+    let crash = false // toplu yıkımda ses bir kez çalar
     for (const e of ev) {
-      if (e.k === 'build' || e.k === 'grow' || e.k === 'upgrade') { this.stage.sync(); this.stage.pop(e.x, e.y, e.size, e.k !== 'build'); if (this.playing) audio.play(e.k === 'build' ? 'build' : 'grow') }
-      if (e.k === 'demolish' || e.k === 'burnt') { this.stage.fx.dust(e.x + e.size / 2, e.y + e.size / 2, e.size * 1.6); if (this.playing) audio.play('demolish') }
+      if (e.k === 'build' || e.k === 'move' || e.k === 'grow' || e.k === 'upgrade') { const set = e.k === 'build' || e.k === 'move'; this.stage.sync(); this.stage.pop(e.x, e.y, e.size, !set); if (this.playing) audio.play(set ? 'build' : 'grow') }
+      if (e.k === 'demolish' || e.k === 'burnt') { this.stage.fx.dust(e.x + e.size / 2, e.y + e.size / 2, e.size * 1.6); if (this.playing && !crash) { crash = true; audio.play('demolish') } }
       if (e.k === 'saved') this.stage.fx.splash(e.x + e.size / 2, .6, e.y + e.size / 2)
       if (e.k === 'build' && this.playing) progress.stats.built++
       if (this.playing) { this.ui.event?.(e); this.tell(follow(e, this.city)) }

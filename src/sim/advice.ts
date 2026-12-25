@@ -48,6 +48,8 @@ export function advise(c: City, max = 6, skip?: Set<string>): Tip[] {
   if (s.powerUse > s.powerMake * .9) add(power, ['Elektrik azalıyor', 'Power is low'])
   if (s.waterUse > s.waterMake * .9) add(water, ['Su azalıyor', 'Water is low'])
   if (s.pop > 60 && s.flow < 78 && c.avenue && widenPlan(c)) out.push({ id: 'bulvar', why: ['Trafik sıkışık', 'Heavy traffic'], bad: false })
+  // Geniş yollar da yetmiyorsa: merkeze giden kalabalığı istasyonlar üstlenir.
+  else if (s.pop > 600 && s.flow < 78 && s.net > 8 && c.list.filter(b => DEF[b.id].hub).length < s.pop / 350) add(['metro'], ['Yollar yetmiyor', 'Roads are full'])
   if (s.net > 4 && (goal('tourism') || (!wish.length && c.money > 5000 && s.happy > 55))) add(['uzay', 'kale', 'muze', 'akvaryum', 'amfi', 'donmedolap', 'balon', 'saat', 'heykel', 'fener', 'marina', 'otel', 'plaj'], ['Turist çeker', 'Draws tourists'])
   // Bir hizmet, tek seferde yeterince kişiye ulaşacaksa önerilir; üç beş ev için gider yaratılmaz.
   const homes = c.list.filter(b => DEF[b.id].cap), reach = (f: Field, id: string) => { const r = DEF[id].cover![f]! * .8, far = homes.filter(h => !c.field[f][c.i(h.x, h.y)]); let m = 0; for (const a of far) { let v = 0; for (const b of far) if (Math.hypot(a.x - b.x, a.y - b.y) <= r) v += b.pop; if (v > m) m = v } return m }
@@ -60,7 +62,8 @@ export function advise(c: City, max = 6, skip?: Set<string>): Tip[] {
   if (s.pop >= s.cap * .85 && s.happy > 45) add(['ev'], ['Yer kalmadı', 'No room left'])
   need(.85)
   if (s.happy > 58 && s.pop > s.cap * .7) add(['ev'], ['Nüfus artar', 'More residents'])
-  if (s.pop > 12 && s.happy < 80) add(['park'], ['Halk sever', 'People love it'])
+  // Küçük kentte kasa parka yatırılmaz: birkaç evlik altın kenarda kalsın.
+  if (s.pop > 12 && s.happy < 80 && (s.pop > 200 || c.money > c.price('park') + c.price('ev') * 3 && c.list.filter(b => b.id === 'park').length < 1 + s.pop / 20)) add(['park'], ['Halk sever', 'People love it'])
   if (!out.length || max > 3) { add(['ev'], ['Nüfus artar', 'More residents']); add(['park'], ['Halk sever', 'People love it']); add(['dukkan'], ['Gelir ve iş', 'Income and jobs']) }
   // Uyarılar önde; birazdan parası yetecek hedef beklenir, uzak olanlar arkaya geçer.
   const far = (t: Tip) => !t.bad && cost(c, t.id) > c.money + Math.max(0, s.net) * (wish.includes(t.id) && s.pop > 200 ? 240 : 45) || !t.bad && cost(c, t.id) > 400 && s.pop < 40 ? 1 : 0
