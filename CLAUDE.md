@@ -87,7 +87,7 @@ Geçme notu aşamaya göre 5 / 6 / 6,5 (`PASS`); geçilen her aşama bir yıldı
 - Oyuncu kurmadan önce ne kazanacağını görür (kullanıcı isteği): kartta her yapının tek ana kazancı (kişi, altın/sn, elektrik, su, mutluluk, turizm), onay kutusunda hepsi; hesap `sim/gain.ts` (`earns`, `idle`), `City.measure` değişirse birlikte değişir.
 - Yerleştirme: hayalet yapı + etki yarıçapı + onay düğmesi; yol parmakla sürüklenerek çizilir. Yıkım, hız, katmanlar (trafik, kirlilik, hizmet).
 - Ana menüde arkada canlı kent. Bölüm seçimi, serbest mod, ayarlar (ses, müzik, dil, kalite). İlk bölümde adım adım öğretici.
-- Müzik ve efektler WebAudio ile kodda üretilir.
+- Sesler gerçek kayıttır, müzik gerçek çalgıyla çalınır: `public/ses`, üretimi `dev/ses/kent.py`, kaynaklar `dev/ses/KAYNAK.md`. Kodla sentez ses üretme.
 
 ## Yayın
 - Aynı kuruluşun `emuastro` deposundaki `.github/workflows/ios-testflight.yml` akışını Capacitor'a uyarla
