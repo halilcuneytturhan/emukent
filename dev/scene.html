@@ -5,7 +5,7 @@ import { rng } from '/src/sim/maps.ts'
 import { play } from '/test/bot-core.ts'
 const q=new URLSearchParams(location.search), g=(k,d)=>+(q.get(k)??d)
 const c=new City(q.get('m')||'koy',rng(42)); play(c,g('t',0),[],true)
-const s=new Stage(document.getElementById('c'),2); s.setCity(c); s.day=g('d',.42); s.dayLock=true; if(q.get('z'))s.dist=g('z'); if(q.get('x')){s.tx=g('x');s.tz=g('y')} s.yaw=g('a',-.5); if(q.get('o'))s.setOverlay(q.get('o')); if(q.get('w')){s.weather=q.get('w');s.weatherT=999}
+const s=new Stage(document.getElementById('c'),2); s.setCity(c); s.day=g('d',.42); s.dayLock=true; if(q.get('z'))s.dist=g('z'); if(q.get('x')){s.tx=g('x');s.tz=g('y')} if(q.get('dx')){s.tx=c.map.hall[0]+1+g('dx');s.tz=c.map.hall[1]+1+g('dy')} s.yaw=g('a',-.5); if(q.get('o'))s.setOverlay(q.get('o')); if(q.get('w')){s.weather=q.get('w');s.weatherT=999}
 for(let i=0;i<g('f',30);i++){s.agents.update(.1,.1);s.fx.update(.05,{x:0,y:0,z:0})}
 if(q.get('w'))s.fx[q.get('w')==='rain'?'rain':'snowing']=1
 window.S=s; for(let i=0;i<3;i++)s.update(.05,.05)

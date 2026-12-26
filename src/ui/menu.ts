@@ -13,7 +13,7 @@ import { goalIcon, goalText } from './hud'
 import { I, type Icon } from './icons'
 import { modal, sheet } from './sheet'
 import { shop } from './shop'
-import { adsPrivacy, privacyForm } from '../gelir'
+import { hasAds, adsPrivacy, privacyForm } from '../gelir'
 
 /** Bölüm kartı için kuşbakışı harita */
 function mini(m: MapDef) {
@@ -86,7 +86,7 @@ export function privacy() {
   const p = (b: string, x: string) => h('p', null, h('b', null, b + ' '), x)
   modal({ title: L('Gizlilik politikası', 'Privacy policy'), body: h('div.policy', null,
     p(L('Hesap yok.', 'No account.'), L('Bizim sunucumuz yok; kentlerin, yıldızların ve ayarların yalnız bu cihazda saklanır. Cihaz yedeğinde yer alabilirler.', 'We have no servers; your cities, stars and settings are stored only on this device. They may be part of your device backup.')),
-    p(L('Reklamlar.', 'Ads.'), L('Reklamları Google AdMob gösterir. Kişiselleştirilmez, takip izni istenmez. Google, reklamı göstermek, ölçmek ve kötüye kullanımı önlemek için cihaz bilgisi, IP\'den yaklaşık konum ve reklam etkileşimi gibi verileri işleyebilir.', 'Ads are shown by Google AdMob. They are not personalised and no tracking permission is requested. Google may process device information, approximate location from your IP and ad interactions to show and measure ads and prevent abuse.')),
+    hasAds ? p(L('Reklamlar.', 'Ads.'), L('Reklamları Google AdMob gösterir. Kişiselleştirilmez, takip izni istenmez. Google, reklamı göstermek, ölçmek ve kötüye kullanımı önlemek için cihaz bilgisi, IP\'den yaklaşık konum ve reklam etkileşimi gibi verileri işleyebilir.', 'Ads are shown by Google AdMob. They are not personalised and no tracking permission is requested. Google may process device information, approximate location from your IP and ad interactions to show and measure ads and prevent abuse.')) : null,
     p(L('Satın alma.', 'Purchases.'), L('Ödemeyi ve abonelikleri Apple yürütür; kart bilgilerin bize ulaşmaz. Satın almaları RevenueCat hizmetiyle doğrularız: rastgele anonim bir kimlik, satın alma kaydın ve cihaz türü, ülke gibi teknik bilgiler gider; adın ve e-postan gitmez.', 'Apple handles payments and subscriptions; we never see your card details. We verify purchases with RevenueCat, which receives a random anonymous ID, your purchase record and technical details such as device type and country, never your name or email.')),
     p(L('Silmek için.', 'To delete it.'), L('Ana menüden Ayarlar, "Bütün ilerlemeyi sil". Bu, Başkan Üyeliği\'ni iptal etmez; aboneliği App Store hesabından iptal edersin.', 'Main menu, Settings, "Delete all progress". This does not cancel a Mayor Membership; cancel it in your App Store account.'))), acts: [[L('Tamam', 'OK'), 'gold', () => {}]] })
 }

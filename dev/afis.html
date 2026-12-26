@@ -1,5 +1,5 @@
 <!doctype html><meta charset=utf8><meta name=viewport content="width=440">
-<!-- App Store afişleri: ?n=1..7&l=tr|en. Ham oyun ekranları node_modules/.ham içinden gelir (dev/gorsel.mjs üretir). -->
+<!-- App Store afişleri: ?n=1..8&l=tr|en. Ham oyun ekranları node_modules/.ham içinden gelir (dev/gorsel.mjs üretir). -->
 <style>
 @font-face{font-family:B;src:url(/fonts/Baloo2-800.ttf)}@font-face{font-family:F;src:url(/fonts/Figtree-700.ttf)}
 *{box-sizing:border-box}html,body{margin:0;width:440px;height:956px;overflow:hidden;background:#073C4D}
@@ -34,10 +34,19 @@ const phone = (src, w, x, y, r = 0, css = '') => add(`<div class=ph><div class=b
 const pop = (src, [x, y, w, h], z, X, Y, rad, css = '') => add('<div class=pop></div>', `left:${X}px;top:${Y}px;width:${w * z}px;height:${h * z}px;border-radius:${rad}px;background-image:url(${src});background-size:${440 * z}px ${956 * z}px;background-position:${-x * z}px ${-y * z}px;${css}`)
 const pic = (src, w, x, y, r = 0, css = '') => add(`<img class=m src="${src}">`, `width:${w}px;left:${x}px;top:${y}px;transform:rotate(${r}deg);${css}`)
 const bg = css => add('<div></div>', `inset:0;${css}`), rays = (c, x = '50%', y = '42%') => bg(`background:repeating-conic-gradient(from 4deg at ${x} ${y},${c} 0 9deg,transparent 9deg 18deg);-webkit-mask:radial-gradient(circle at ${x} ${y},#000 0,transparent 78%)`)
-const scene = o => { const c = document.createElement('canvas'); c.className = 's'; P.append(c); const s = new Stage(c, 2), ct = City.load(JSON.parse(JSON.stringify(demo))); s.setCity(ct); Object.assign(s, { day: o.day, dayLock: true, dist: o.dist, tx: o.x, tz: o.y, yaw: o.yaw, pitchBias: o.pitch ?? 0, lift: o.lift ?? 0 }); s.r.setPixelRatio(3); s.r.setSize(440, 956, false); for (let i = 0; i < 40; i++) { s.agents.update(.1, .1); s.fx.update(.05, { x: 0, y: 0, z: 0 }) } for (let i = 0; i < 4; i++) s.update(.05, .05); const im = new Image(); im.src = c.toDataURL('image/png'); im.className = 's'; im.style.cssText = 'left:0;top:0;width:440px;height:956px'; c.replaceWith(im); s.r.setAnimationLoop(null); return im }
+/** Menüdeki kentin güney kıyısına, oyunun kendi kurallarıyla bir sahil mahallesi kurar: afişte deniz ve kıyı yapıları görünsün */
+const sahil = c => {
+  c.money = 1e7; c.peak = Math.max(c.peak, 5000); const row = (x0, x1, y0, y1) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (c.land[y * c.n + x]) c.drawRoad([[x, y]], 1) }
+  row(11, 27, 31, 31); for (const x of [11, 15, 19, 23, 27]) row(x, x, 25, 34); row(11, 27, 34, 34)
+  let k = 7; const rnd = () => (k = k * 16807 % 2147483647) / 2147483647, put = (id, x0 = 9, x1 = 29) => { for (let y = 38; y > 24; y--) for (let x = x0; x <= x1; x++) if (!c.check(id, x, y)) return c.place(id, x, y) }
+  put('fener', 20); put('plaj'); put('marina'); put('otel', 14); put('plaj', 18); put('pazar'); put('dukkan', 16)
+  for (let y = 24; y < 38; y++) for (let x = 8; x < 31; x++) { const u = rnd(), id = u < .72 ? 'ev' : u < .9 ? 'park' : 'dukkan'; if (c.check(id, x, y)) continue; const b = c.place(id, x, y); if (id === 'ev') { const g = rnd(); b.lvl = g < .35 ? 0 : g < .85 ? 1 : 2; b.pop = 10 } }
+  c.refresh(); c.measure(); return c
+}
+const scene = o => { for (const k of ['x', 'y', 'yaw', 'dist', 'pitch', 'lift']) if (q.has(k)) o[k] = +q.get(k); const c = document.createElement('canvas'); c.className = 's'; P.append(c); const s = new Stage(c, 2), ct = sahil(City.load(JSON.parse(JSON.stringify(demo)))); s.setCity(ct); Object.assign(s, { day: o.day, dayLock: true, dist: o.dist, tx: o.x, tz: o.y, yaw: o.yaw, pitchBias: o.pitch ?? 0, lift: o.lift ?? 0 }); s.r.setPixelRatio(3); s.r.setSize(440, 956, false); for (let i = 0; i < 40; i++) { s.agents.update(.1, .1); s.fx.update(.05, { x: 0, y: 0, z: 0 }) } for (let i = 0; i < 4; i++) s.update(.05, .05); const im = new Image(); im.src = c.toDataURL('image/png'); im.className = 's'; im.style.cssText = 'left:0;top:0;width:440px;height:956px'; c.replaceWith(im); s.r.setAnimationLoop(null); return im }
 
 if (n === 1) {
-  scene({ day: .4, dist: 27, x: 11, y: 11.6, yaw: -.5, pitch: +(q.get('pt') ?? -.3), lift: +(q.get('lf') ?? -.09) })
+  scene({ day: .4, dist: 28, x: 20, y: 28, yaw: .2, pitch: +(q.get('pt') ?? -.3), lift: +(q.get('lf') ?? -.09) })
   bg('background:linear-gradient(#073C4D,#073C4De6 22%,#073C4D99 36%,transparent 50%,transparent 72%,#062f3dcc 100%)')
   add('<img src=/brand/logo.png>', 'width:196px;left:122px;top:24px;z-index:20;filter:drop-shadow(0 8px 16px #0007)')
   head(L('Sahilde kendi', 'Build your own'), L('kentini kur', 'city by the sea'), '', 'top:240px;font-size:46px')
@@ -45,7 +54,7 @@ if (n === 1) {
 }
 if (n === 2) {
   bg('background:radial-gradient(120% 70% at 50% 40%,#5fd0dc,#1c8fa6 55%,#0b5a72)'); rays('#ffffff17')
-  head(L('Yolu çiz,', 'Draw the road,'), L('kentini kur', 'raise the city'), L('30’dan fazla yapı, bulvarlar ve köprüler', '30+ buildings, avenues and bridges'))
+  head(L('Yolu çiz,', 'Draw the road,'), L('kentini kur', 'raise the city'), L('50’den fazla yapı, bulvarlar ve köprüler', '50+ buildings, avenues and bridges'))
   phone(ham('kur'), 318, 61, 226, -3); const T = thumbnails(['muze', 'donmedolap', 'ruzgar', 'fener', 'stadyum', 'gunes'], 900)
   pic(T.donmedolap, 200, 292, 300, 5); pic(T.ruzgar, 200, -66, 400, -5); pic(T.muze, 225, -46, 790, -4); pic(T.stadyum, 225, 258, 796, 4)
 }
@@ -53,31 +62,37 @@ if (n === 3) {
   bg('background:radial-gradient(110% 60% at 50% 34%,#ff9a7d,#e8573f 52%,#a22d28)'); rays('#ffffff1c', '50%', '38%')
   head(L('Üç emu,', 'Three emus,'), L('üç acımasız puan', 'three harsh scores'), L('Kentini bitir, jüriyi çağır', 'Finish your city, call the jury'), 'font-size:47px')
   const T = thumbnails(['juri:beton', 'juri:yesim', 'juri:nuket'], 1100); pic(T['juri:beton'], 262, -34, 226, -5, 'z-index:4'); pic(T['juri:nuket'], 262, 212, 226, 5, 'z-index:4'); pic(T['juri:yesim'], 292, 74, 196, 0, 'z-index:4')
-  phone(ham('juri'), 356, 42, 452); const S = L(['9,8', '10,0', '10,0'], ['9.8', '10.0', '10.0'])
+  phone(ham('juri'), 356, 42, 452); const S = L(['9,2', '10,0', '10,0'], ['9.2', '10.0', '10.0'])
   add(`<div class=sc>${S[0]}</div>`, 'left:22px;top:392px;transform:rotate(-8deg)'); add(`<div class=sc>${S[1]}</div>`, 'left:183px;top:414px;transform:rotate(-2deg)'); add(`<div class=sc>${S[2]}</div>`, 'right:20px;top:392px;transform:rotate(8deg)')
 }
 if (n === 4) {
   bg('background:radial-gradient(120% 70% at 50% 40%,#9bdc8c,#4aa75f 55%,#1f6d4c)'); rays('#ffffff1a')
   head(L('Halkını dinle,', 'Listen to people,'), L('kentin büyüsün', 'watch it grow'), L('Her evin neyi sevip sevmediği tek tek yazar', 'Every home tells you what it likes and dislikes'), en ? 'font-size:45px' : '')
-  const T = thumbnails(['juri:halk', 'ev10', 'park'], 1000); phone(ham('halk'), 330, 55, 232); pop(ham('halk'), [2, 618, 436, 212], .97, 9, 676, 22, 'border:4px solid #fff')
+  const T = thumbnails(['juri:halk', 'ev10', 'park'], 1000); phone(ham('halk'), 330, 55, 232); pop(ham('halk'), [2, 668, 436, 212], .97, 9, 676, 22, 'border:4px solid #fff')
   pic(T['juri:halk'], 225, 262, 384, 6); pic(T.ev10, 190, -62, 410, -4)
 }
 if (n === 5) {
-  scene({ day: .97, dist: 27, x: 11, y: 11, yaw: -.5, pitch: -.22, lift: .06 })
+  scene({ day: .97, dist: 29, x: 19, y: 28.6, yaw: .5, pitch: -.22, lift: .06 })
   bg('background:linear-gradient(#050f24ee,#0a1c3a88 24%,transparent 44%,transparent 80%,#050f24aa)')
   head(L('Gece olunca', 'When night falls,'), L('ışıklar yanar', 'the lights come on'), L('Gece ve gündüz, yağmur ve kar', 'Day and night, rain and snow'), 'top:64px')
 }
 if (n === 6) {
-  const ids = ['koy', 'vadi', 'ada', 'liman', 'yayla', 'baskent'], top = 196, H = 119, sl = 34
-  bg('background:linear-gradient(#0b5a72,#073C4D)'); head(L('6 bölüm,', '6 chapters,'), L('6 ayrı dünya', '6 different worlds'), L('Koydan karlı yaylaya, oradan başkente', 'From a small bay to a snowy plateau'), en ? 'font-size:45px' : '')
-  ids.forEach((id, i) => { const m = MAPS.find(x => x.id === id), y = top + i * H, h = H + sl + (i === 5 ? 60 : 0)
-    add('<div class=band></div>', `top:${y}px;height:${h}px;background-image:url(/node_modules/.ham/m-${id}.png);clip-path:polygon(0 ${sl}px,100% 0,100% ${i === 5 ? h : H - 6}px,0 ${i === 5 ? h : h - 6}px)`)
-    add(`<div class=lb><i>${i + 1}</i>${m.name[en ? 1 : 0]}</div>`, i % 2 ? `right:14px;top:${y + H - 58}px;transform:rotate(-4.4deg)` : `left:14px;top:${y + H - 34}px;transform:rotate(-4.4deg)`) })
+  const ids = ['koy', 'vadi', 'ada', 'liman', 'yayla', 'gol', 'volkan', 'vaha', 'baskent'], top = 184, H = 82, sl = 30
+  bg('background:linear-gradient(#0b5a72,#073C4D)'); head(L('9 bölüm,', '9 chapters,'), L('9 ayrı dünya', '9 different worlds'), L('Koydan yanardağa, oradan başkente', 'From a small bay to a sleeping volcano'), en ? 'font-size:45px' : '')
+  ids.forEach((id, i) => { const m = MAPS.find(x => x.id === id), y = top + i * H, h = H + sl + (i === 8 ? 40 : 0)
+    add('<div class=band></div>', `top:${y}px;height:${h}px;background-image:url(/node_modules/.ham/m-${id}.png);clip-path:polygon(0 ${sl}px,100% 0,100% ${i === 8 ? h : H - 5}px,0 ${i === 8 ? h : h - 5}px)`)
+    add(`<div class=lb><i>${i + 1}</i>${m.name[en ? 1 : 0]}</div>`, i % 2 ? `right:14px;top:${y + H - 44}px;transform:rotate(-4.4deg)` : `left:14px;top:${y + H - 19}px;transform:rotate(-4.4deg)`) })
 }
 if (n === 7) {
   bg('background:radial-gradient(120% 70% at 50% 42%,#ffd274,#f0a02c 50%,#b8650f)'); rays('#ffffff24')
-  head(L('Meclis toplandı,', 'The council meets,'), L('karar senin', 'you decide'), L('26 kart, her kararın bir bedeli var', '26 cards, and every choice has a price'), `color:#073C4D;text-shadow:0 1px 0 #fff5;${en ? 'font-size:44px' : ''}`).querySelector('b').style.color = '#fff'
+  head(L('Meclis toplandı,', 'The council meets,'), L('karar senin', 'you decide'), L('40 kart, her kararın bir bedeli var', '40 cards, and every choice has a price'), `color:#073C4D;text-shadow:0 1px 0 #fff5;${en ? 'font-size:44px' : ''}`).querySelector('b').style.color = '#fff'
   const T = thumbnails(['juri:halk'], 1100); phone(ham('meclis'), 330, 55, 232); pop(ham('meclis'), [20, 276, 400, 430], .98, 24, 440, 26); pic(T['juri:halk'], 300, 70, 278, 0, 'z-index:10')
+}
+if (n === 8) {
+  bg('background:radial-gradient(120% 70% at 50% 42%,#8f7be0,#5b46ad 52%,#33246f)'); rays('#ffffff1a')
+  head(L('Üç aşama,', 'Three stages,'), L('üç yıldız', 'three stars'), L('Görevleri bitir, ödülünü al, kentin büyüsün', 'Finish tasks, earn gold, keep growing'))
+  const T = thumbnails(['juri:nuket', 'belediye'], 1000); phone(ham('gorev'), 330, 55, 226); pop(ham('gorev'), [20, 352, 400, 398], .98, 24, 490, 24, 'border:4px solid #fff')
+  pic(T['juri:nuket'], 185, 288, 250, 6); pic(T.belediye, 180, -46, 236, -4)
 }
 await Promise.all([...document.images].map(i => i.decode().catch(() => { document.title = 'eksik ' + i.src.slice(0, 90) }))); if (!document.title) setTimeout(() => document.title = 'ok', 400)
 </script>

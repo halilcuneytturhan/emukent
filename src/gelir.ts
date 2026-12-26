@@ -16,9 +16,11 @@ export const HAK = 'baskan'
 export const YEAR = P + 'baskan.yillik', MONTH = P + 'baskan.aylik', SUBS = [YEAR, MONTH]
 export const PACKS = [{ id: P + 'altin.kese', n: 3000 }, { id: P + 'altin.sandik', n: 12000 }, { id: P + 'altin.hazine', n: 40000 }] as const
 const UNIT = { r: (import.meta.env.VITE_ADMOB_REWARDED as string) || '', i: (import.meta.env.VITE_ADMOB_INTERSTITIAL as string) || '' }
+/** Bu derlemede reklam var mı? AdMob kimliği yoksa oyunun hiçbir yerinde reklam sözü geçmez. Geliştirmede deneme reklamı çıkar; VITE_REKLAMSIZ=1 mağaza görselleri için onu da kapatır. */
+export const hasAds = DEV ? !import.meta.env.VITE_REKLAMSIZ : !!(UNIT.r || UNIT.i)
 const N = registerPlugin<Plugin>('Gelir')
 export const items: Record<string, Item> = {}; const goods: Record<string, PurchasesStoreProduct> = {}
-let game: Game, adsOk = DEV, busy = false, ready = false, lastFull = Date.now(), notify: (kind: 'gold' | 'vip', n: number) => void = () => {}
+let game: Game, adsOk = DEV && hasAds, busy = false, ready = false, lastFull = Date.now(), notify: (kind: 'gold' | 'vip', n: number) => void = () => {}
 export let privacyForm = false
 export const onGrant = (f: typeof notify) => { notify = f }
 const day = () => new Date().toISOString().slice(0, 10)
@@ -108,6 +110,6 @@ export async function support() {
   progress.ad = { day: day(), n: progress.ad.day === day() ? progress.ad.n + 1 : 1, at: Date.now() }; game.city.money += n; await game.save(); await saveProgress(); return n
 }
 /** Bu derlemede bölüm arası reklam var mı? Yoksa mağaza "reklam çıkmaz" diye hak yazmaz. */
-export const hasBreaks = DEV || !!UNIT.i
+export const hasBreaks = hasAds && (DEV || !!UNIT.i)
 /** Bölüm bitince ya da menüye dönünce; ilk yıldızdan önce ve 4 dakikadan sık gösterilmez. */
 export async function between() { if (progress.vip || !adsOk || (!DEV && !UNIT.i) || !progress.tutorial || !totalStars() || Date.now() - lastFull < 240e3) return; await full('i') }
