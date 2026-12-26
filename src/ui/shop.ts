@@ -33,7 +33,7 @@ export function shop(inCity: boolean, onClose?: () => void) {
       L(`${decor.length} özel süs: Kur → Simge`, `${decor.length} exclusive decorations: Build → Icons`),
       L('İki yeni serbest kent: karlı ve tropik', 'Two more free cities: snowy and tropical'),
       L('Sen yokken 8 saate kadar gelir (normalde 2)', 'Income for up to 8 hours away (normally 2)'),
-      L('Bölüm aralarında reklam çıkmaz', 'No ads between chapters')].map(x => h('li', null, x))), h('p.fine', null, L('Üyelik biterse kurduğun süsler ve kentlerin sende kalır.', 'If your membership ends, you keep the decorations and cities you built.')))
+      ...(gelir.hasBreaks ? [L('Bölüm aralarında reklam çıkmaz', 'No ads between chapters')] : [])].map(x => h('li', null, x))), h('p.fine', null, L('Üyelik biterse kurduğun süsler ve kentlerin sende kalır.', 'If your membership ends, you keep the decorations and cities you built.')))
     const head = h('h4', null, icon(I.star), L('Başkan Üyeliği', 'Mayor Membership'))
     if (progress.vip) return h('div.vip', null, head, perks, h('div.owned', null, icon(I.check), L('Üyeliğin sürüyor', 'You are a member')), btn('link', L('Aboneliği yönet', 'Manage subscription'), null, () => void gelir.manage().then(draw)))
     if (!gelir.items[plan]) plan = gelir.SUBS.find(id => gelir.items[id])!

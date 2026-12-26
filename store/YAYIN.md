@@ -22,9 +22,13 @@ Kaldı, kodda ve App Store Connect'te:
 - Mağaza metinlerindeki (`metin_tr.md`, `metin_en.md`, App Store Connect) "28 rozet" ve yıldız anlatımı eski: 32 rozet var, yıldızlar üç aşamadan geliyor. Kullanıcı "tamam" demeden afişe, sayfaya ve fiyata dokunma.
 - Üyelik fiyatı: haklar beşe çıktı, ₺49,99 yerinde duruyor. Kullanıcı oyunu oynayınca karar verecek; değişirse `src/gelir.ts` içindeki örnek fiyatlar da değişir.
 
-Kaldı, kullanıcıda: `REVENUECAT_IOS_KEY` ve dört Apple secret'ı, inceleme iletişim bilgisi (ad, telefon, e-posta), App Privacy'de **Publish**, TestFlight denemesi, gerçek iPhone ekran kaydı, gönderim.
+Kaldı, kullanıcıda: Codemagic'teki RevenueCat anahtarı, inceleme iletişim bilgisi (ad, telefon, e-posta), App Privacy'de **Publish**, TestFlight denemesi, gerçek iPhone ekran kaydı, gönderim.
 
-Sıradaki adım: kullanıcı oyunu onaylayıp fiyatı söyleyince afişleri ve App Store Connect'i yenile; beş secret girilince `ios-testflight.yml` çalıştırılır.
+**Yükleme Codemagic'e geçti (27 Aralık 2026, kullanıcı isteği):** `codemagic.yaml` hazır, uygulama ekli, Apple anahtarı "EmuFit ASC", sertifika ve `emukent_appstore` profili hesapta. Eksik: `emukent_yayin` grubunda `REVENUECAT_IOS_KEY` (kullanıcı girer).
+
+**AdMob hesabı geçersiz trafik yüzünden geçici askıda** (27 Aralık 2026'da görüldü). AdMob kimlikleri girilmezse oyun reklamsız derlenir: destek altını ve "reklam çıkmaz" hakkı görünmez. Reklamsız sürüm gönderilirse mağaza metinleri, abonelik açıklamaları, inceleme notu ve yaş anketi de reklamsız olmalı. Askı kalkınca üç `ADMOB_*` değeri aynı gruba eklenir.
+
+Sıradaki adım: anahtar girilince Codemagic'te **iOS TestFlight** başlatılır. App Store'a göndermeden önce afişler, metinler, üyelik açıklaması ve altın paketlerinin adları yenilenir.
 
 ## Adımlar
 
@@ -74,7 +78,7 @@ Baştan kurmak ya da kontrol etmek gerekirse sırayla:
    - EN: "Golden hall, decorations, 3 free cities"
 
    Fiyatı orada belirlersin, oyun kendisi okur. İlk gönderimde sürüm ve ürünler **tek gönderimde** olmalı: önce sürüm sayfasında Add for Review (paneli göndermeden kapat), sonra abonelik grubu, yıllık, aylık ve üç altın paketinde Add for Review. Göndermeden önce Items = 7 olduğunu gör.
-4. **Derleme:** çalışma dalını `main` dalına al. Sonra Actions → **iOS TestFlight** → Run workflow. Yapı, Apple işledikten sonra TestFlight'ta görünür.
+4. **Derleme:** çalışma dalını `main` dalına al. Sonra Codemagic → emukent → Start new build → `main`, **iOS TestFlight**. Yapı, Apple işledikten sonra TestFlight'ta görünür.
 5. **Web sayfaları:** Settings → Pages → Deploy from a branch → `main` / `docs`.
    - Gizlilik: `https://halilcuneytturhan.github.io/emukent/privacy.html`
    - Destek: `https://halilcuneytturhan.github.io/emukent/`

@@ -1,0 +1,83 @@
+# ====================================================================
+# EMU KENT: iOS derlemesi → TestFlight (Codemagic, Mac gerekmez)
+# EmuTamir ile aynı düzen. App Store incelemesine kendiliğinden GÖNDERİLMEZ.
+#
+# Codemagic'te bir kez:
+#   1. Uygulamayı ekle: GitHub → halilcuneytturhan/emukent.
+#   2. Apple anahtarı zaten kayıtlı: "EmuFit ASC".
+#   3. Code signing identities: com.emukent.app için App Store profilini getir.
+#   4. Uygulamanın Environment variables sayfasında "emukent_yayin" grubu (hepsi Secret):
+#        REVENUECAT_IOS_KEY      RevenueCat → Emu Kent (App Store) public anahtarı (appl_...)
+#        ADMOB_APP_ID_IOS        ca-app-pub-…~…   (üçü birden yoksa oyun reklamsız derlenir)
+#        ADMOB_REWARDED_IOS      ca-app-pub-…/…
+#        ADMOB_INTERSTITIAL_IOS  ca-app-pub-…/…
+# Gizli değerler bu dosyaya yazılmaz.
+#
+# Yapı numarası UTC tarih ve saattir: Codemagic hesabı değişince sayaç 1'e
+# dönüyor, Apple ise küçük numarayı kabul etmiyor.
+# ====================================================================
+workflows:
+  ios-testflight:
+    name: iOS TestFlight
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    integrations:
+      app_store_connect: EmuFit ASC
+    environment:
+      node: 24
+      xcode: latest
+      groups:
+        - emukent_yayin
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.emukent.app
+    scripts:
+      - name: Kimlikleri denetle
+        script: |
+          # Kopyalarken gelen boşluk ve satır sonu temizlenir; değerler loga yazılmaz.
+          rc=$(printf '%s' "$REVENUECAT_IOS_KEY" | LC_ALL=C tr -cd 'A-Za-z0-9_')
+          case "$rc" in
+            appl_*) ;;
+            *) echo "REVENUECAT_IOS_KEY eksik ya da hatalı (appl_ ile başlamalı, sk_ ya da test_ değil)"; exit 1 ;;
+          esac
+          temiz() { printf '%s' "$1" | LC_ALL=C tr -cd 'a-z0-9~/-'; }
+          app=$(temiz "$ADMOB_APP_ID_IOS"); odul=$(temiz "$ADMOB_REWARDED_IOS"); gecis=$(temiz "$ADMOB_INTERSTITIAL_IOS")
+          if [ -z "$app$odul$gecis" ]; then
+            echo "UYARI: AdMob kimliği yok, oyun REKLAMSIZ derleniyor."
+          else
+            # Üçü birden doğru olmalı; test kimliğiyle yayına çıkılmaz.
+            case "$app$odul$gecis" in *3940256099942544*) echo "AdMob: Google TEST kimliği girilmiş"; exit 1 ;; esac
+            case "$app" in ca-app-pub-*~*) ;; *) echo "ADMOB_APP_ID_IOS eksik ya da hatalı"; exit 1 ;; esac
+            case "$odul" in ca-app-pub-*/*) ;; *) echo "ADMOB_REWARDED_IOS eksik ya da hatalı"; exit 1 ;; esac
+            case "$gecis" in ca-app-pub-*/*) ;; *) echo "ADMOB_INTERSTITIAL_IOS eksik ya da hatalı"; exit 1 ;; esac
+            /usr/libexec/PlistBuddy -c "Set :GADApplicationIdentifier $app" ios/App/App/Info.plist
+          fi
+          {
+            echo "VITE_REVENUECAT_IOS_KEY=$rc"
+            echo "VITE_ADMOB_REWARDED=$odul"
+            echo "VITE_ADMOB_INTERSTITIAL=$gecis"
+          } >> "$CM_ENV"
+      - name: Paketler
+        script: npm ci
+      - name: Testler
+        script: npm test
+      - name: Oyunu derle ve iOS projesine kopyala
+        script: |
+          npm run build
+          npx cap sync ios
+      - name: İmzalama profillerini uygula
+        script: xcode-project use-profiles --project ios/App/App.xcodeproj
+      - name: IPA oluştur
+        script: |
+          xcode-project build-ipa \
+            --project ios/App/App.xcodeproj \
+            --scheme App \
+            --config Release \
+            --archive-xcargs "CURRENT_PROJECT_VERSION=$(date -u +%Y%m%d%H%M) COMPILER_INDEX_STORE_ENABLE=NO"
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: false

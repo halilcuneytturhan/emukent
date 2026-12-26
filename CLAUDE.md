@@ -90,6 +90,7 @@ Geçme notu aşamaya göre 5 / 6 / 6,5 (`PASS`); geçilen her aşama bir yıldı
 - Sesler gerçek kayıttır, müzik gerçek çalgıyla çalınır: `public/ses`, üretimi `dev/ses/kent.py`, kaynaklar `dev/ses/KAYNAK.md`. Kodla sentez ses üretme.
 
 ## Yayın
+- Yükleme **Codemagic** ile (`codemagic.yaml`; kullanıcı isteği, EmuTamir ile aynı düzen). GitHub'daki `ios-testflight.yml` yedekte durur, kullanılmaz.
 - Aynı kuruluşun `emuastro` deposundaki `.github/workflows/ios-testflight.yml` akışını Capacitor'a uyarla
   (imzasız arşiv + bulut imzalama). Secret'lar: `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8`, `APPLE_TEAM_ID`, `REVENUECAT_IOS_KEY` ve üç AdMob kimliği. Değerlerini kullanıcı girer.
 - Önerilen paket kimliği: `com.emukent.app`.

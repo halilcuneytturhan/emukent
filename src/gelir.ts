@@ -107,5 +107,7 @@ export async function support() {
   if (supportWait()) return 0; const n = supportGold(); if (!(await full('r')).earned) return 0
   progress.ad = { day: day(), n: progress.ad.day === day() ? progress.ad.n + 1 : 1, at: Date.now() }; game.city.money += n; await game.save(); await saveProgress(); return n
 }
+/** Bu derlemede bölüm arası reklam var mı? Yoksa mağaza "reklam çıkmaz" diye hak yazmaz. */
+export const hasBreaks = DEV || !!UNIT.i
 /** Bölüm bitince ya da menüye dönünce; ilk yıldızdan önce ve 4 dakikadan sık gösterilmez. */
 export async function between() { if (progress.vip || !adsOk || (!DEV && !UNIT.i) || !progress.tutorial || !totalStars() || Date.now() - lastFull < 240e3) return; await full('i') }
