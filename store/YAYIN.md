@@ -6,7 +6,7 @@ Yapıldı: paket kimliği, App Store Connect kaydı (Apple ID 6851770191), iki a
 
 Pages `main` / `docs`'tan yayında. Satın alma RevenueCat'e geçti (kod hazır).
 
-RevenueCat projesi (`3ab8442e`), uygulaması, `baskan` hakkı ve ürünleri açıldı; App Privacy'ye Purchase History eklendi. İnceleme notundaki RevenueCat eki, iletişim bilgisi girilmeden kaydolmuyor.
+RevenueCat projesi (`3ab8442e`), uygulaması, `baskan` hakkı ve ürünleri açıldı; App Privacy'ye Purchase History eklendi.
 
 Oyun büyüdü (24 Aralık 2026): haritalar 1,5 kat, 9 bölüm, 53 yapı, 40 meclis kartı, 28 rozet, Serbest Kent'te bitmeyen görevler, sürüklenen ve dönen kamera. Elektrik ya da su yetmiyorsa ev kurulmaz. Üyelik hakları: altın kubbeli belediye, 5 özel süs, iki ek serbest kent, 8 saate kadar çevrimdışı gelir, bölüm arası reklam yok. Destek altını herkese reklamla gelir.
 
@@ -18,17 +18,17 @@ Denenmedi: iPhone'da yeni haritaların akıcılığı (tarayıcıda dolu kent ya
 
 **Afişler ve metinler yenilendi (27 Aralık 2026, kullanıcı "tamam" dedi), ilk sürüm reklamsız yazıldı.** Depodaki hâli doğru: `metin_tr.md`, `metin_en.md`, dilde 8 afiş (`ekran`, 6.3 kopyaları dahil), `inceleme` görselleri (İngilizce, reklamsız), `docs/privacy.html`, aşağıdaki abonelik açıklamaları ve inceleme notu.
 
-App Store Connect'e girildi (27 Aralık 2026): açıklamalar ve afişler (TR, EN), iki aboneliğin açıklaması ve görseli, üç altın paketinin adı, açıklaması ve görseli (3.000 / 12.000 / 40.000), App Privacy'de yalnız Purchase History (henüz yayımlanmadı), yaş anketinde reklam yok (4+). Sürüme 1.0 (202612262244) yapısı bağlı. Fiyatlara dokunulmadı.
+App Store Connect'e girildi (27 Aralık 2026): açıklamalar ve afişler (TR, EN), iki aboneliğin açıklaması ve görseli, üç altın paketinin adı, açıklaması ve görseli (3.000 / 12.000 / 40.000), App Privacy'de yalnız Purchase History, yaş anketinde reklam yok (4+). Sürüme 1.0 (202612262244) yapısı bağlı. Fiyatlara dokunulmadı.
 
-Kaldı, App Store Connect'te: **inceleme notu hâlâ eski ve AdMob'dan söz ediyor.** Sayfa iletişim bilgisi olmadan notu kaydetmiyor; bilgi girilince aşağıdaki not (adım 10) yapıştırılır.
+Yeni inceleme notu ve iletişim bilgisi girildi, App Privacy yayımlandı (27 Aralık 2026).
 
-Kaldı, kullanıcıda: inceleme iletişim bilgisi (ad, telefon, e-posta), App Privacy'de **Publish**, TestFlight denemesi, gerçek iPhone ekran kaydı, gönderim.
+Kaldı, kullanıcıda: TestFlight denemesi (Sandbox satın alma dahil), gerçek iPhone ekran kaydı, gönderim.
 
 **Yükleme Codemagic'e geçti (27 Aralık 2026, kullanıcı isteği):** `codemagic.yaml` hazır, uygulama ekli, Apple anahtarı "EmuFit ASC", sertifika ve `emukent_appstore` profili hesapta. İkinci yapı (`9b0c0aa`, 202612262244) TestFlight'ta, iç test grubu `emugroup`.
 
 **AdMob hesabı geçersiz trafik yüzünden geçici askıda** (27 Aralık 2026'da görüldü). AdMob kimlikleri girilmezse oyun reklamsız derlenir: destek altını ve "reklam çıkmaz" hakkı görünmez. Oyunun içindeki gizlilik yazısı da bunu izler (`hasAds`, `src/gelir.ts`). Askı kalkınca üç `ADMOB_*` değeri aynı gruba eklenir; o sürümle birlikte mağaza metinleri, `docs/privacy.html`, abonelik açıklaması, inceleme notu, App Privacy ve yaş anketi yeniden reklamlı yazılır.
 
-Sıradaki adım: iletişim bilgisi ve yeni inceleme notu, App Privacy **Publish**, iPhone denemesi ve ekran kaydı, sonra gönderim (Items = 7).
+Sıradaki adım: iPhone denemesi ve ekran kaydı (inceleme bilgisine eklenir), sonra gönderim (Items = 7).
 
 ## Adımlar
 
