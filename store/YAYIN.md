@@ -22,13 +22,13 @@ App Store Connect'e girildi (27 Aralık 2026): açıklamalar ve afişler (TR, EN
 
 Yeni inceleme notu ve iletişim bilgisi girildi, App Privacy yayımlandı (27 Aralık 2026).
 
-Kaldı, kullanıcıda: TestFlight denemesi (Sandbox satın alma dahil), gerçek iPhone ekran kaydı, gönderim.
+**1.0 (202612262244) incelemeye gönderildi (27 Aralık 2026): 7 parça, durum Waiting for Review.** Kullanıcı isteğiyle ekran kaydı eklenmedi; Apple isterse (2.1) gerçek iPhone kaydı çekilip yanıtla gönderilir. Onaylanınca kendiliğinden yayına çıkar. Gerçek iPhone'da oynama ve satın alma denendiğine dair bilgi yok.
 
 **Yükleme Codemagic'e geçti (27 Aralık 2026, kullanıcı isteği):** `codemagic.yaml` hazır, uygulama ekli, Apple anahtarı "EmuFit ASC", sertifika ve `emukent_appstore` profili hesapta. İkinci yapı (`9b0c0aa`, 202612262244) TestFlight'ta, iç test grubu `emugroup`.
 
 **AdMob hesabı geçersiz trafik yüzünden geçici askıda** (27 Aralık 2026'da görüldü). AdMob kimlikleri girilmezse oyun reklamsız derlenir: destek altını ve "reklam çıkmaz" hakkı görünmez. Oyunun içindeki gizlilik yazısı da bunu izler (`hasAds`, `src/gelir.ts`). Askı kalkınca üç `ADMOB_*` değeri aynı gruba eklenir; o sürümle birlikte mağaza metinleri, `docs/privacy.html`, abonelik açıklaması, inceleme notu, App Privacy ve yaş anketi yeniden reklamlı yazılır.
 
-Sıradaki adım: iPhone denemesi ve ekran kaydı (inceleme bilgisine eklenir), sonra gönderim (Items = 7).
+Sıradaki adım: Apple'ın yanıtı; bu arada TestFlight'ta satın almayı dene.
 
 ## Adımlar
 
@@ -78,7 +78,7 @@ Baştan kurmak ya da kontrol etmek gerekirse sırayla:
 5. **Web sayfaları:** Settings → Pages → Deploy from a branch → `main` / `docs`.
    - Gizlilik: `https://halilcuneytturhan.github.io/emukent/privacy.html`
    - Destek: `https://halilcuneytturhan.github.io/emukent/`
-6. **Mağaza sayfası:** metinler `store/metin_tr.md` ve `store/metin_en.md` (sondaki Kullanım Koşulları ve gizlilik bağlantılarını silme; EmuAstro 1.2 bu yüzden 3.1.2'den döndü); görseller `store/ekran/tr` ve `store/ekran/en` (6.9 inç, 1320 × 2868), aynı afişlerin 6.3 inç kopyaları `tr-6.3` ve `en-6.3` (1206 × 2622, zorunlu boy). Hepsi Media Manager'dan yüklenir; yükleme sırasında sayfa donabilir, yenileyince görseller oradadır.
+6. **Mağaza sayfası:** metinler `store/metin_tr.md` ve `store/metin_en.md` (sondaki Kullanım Koşulları ve gizlilik bağlantılarını silme; EmuAstro 1.2 bu yüzden 3.1.2'den döndü); görseller `store/ekran/tr` ve `store/ekran/en` (6.9 inç, 1320 × 2868), aynı afişlerin 6.3 inç kopyaları `tr-6.3` ve `en-6.3` (1206 × 2622, zorunlu boy). Hepsi Media Manager'dan yüklenir; yükleme sırasında sayfa donabilir. Yenileyip her kareyi gözle kontrol et: sayaç yarım kalan (kırmızı) afişi de sayıyor.
 7. **App Privacy (reklamsız sürüm):** "Yes, we collect data" → yalnız Purchase History (RevenueCat; amaç: App Functionality), kimliğe bağlı: hayır, takip: hayır. Reklam dönerse AdMob için Coarse Location, Device ID, Product Interaction, Advertising Data, Crash Data, Performance Data, Other Diagnostic Data eklenir (amaç: Third-Party Advertising ve Analytics; bağlı değil, takip yok).
 8. **Kategori:** Oyunlar → Simülasyon, ikinci: Strateji. **Yaş sınırı:** anketi doldur; oyunda şiddet, kumar, sohbet ya da web erişimi yok; reklam **yok** (reklam dönerse var).
 9. **Şifreleme sorusu:** projede yanıtlı (`ITSAppUsesNonExemptEncryption = false`).
